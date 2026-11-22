@@ -18,6 +18,15 @@ dependencies {
     compileOnly("com.velocitypowered:velocity-api:$velocityVersion")
     annotationProcessor("com.velocitypowered:velocity-api:$velocityVersion")
 
+    // 需要打包進 jar 的函式庫（皆會 relocate）；SLF4J 由 Velocity 提供
+    implementation("com.zaxxer:HikariCP:7.1.0") {
+        exclude(group = "org.slf4j")
+    }
+    implementation("org.mariadb.jdbc:mariadb-java-client:3.5.11") {
+        exclude(group = "com.github.waffle")
+        exclude(group = "net.java.dev.jna")
+    }
+
     testImplementation("com.velocitypowered:velocity-api:$velocityVersion")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -37,6 +46,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    // 設定 TERMSGATE_TEST_DB（host:port）時才會執行 MariaDB 整合測試
+    environment("TERMSGATE_TEST_DB", System.getenv("TERMSGATE_TEST_DB") ?: "")
 }
 
 tasks.shadowJar {
@@ -45,6 +56,13 @@ tasks.shadowJar {
     val base = "tw527e.termsgate.libs"
     relocate("com.zaxxer.hikari", "$base.hikari")
     relocate("org.mariadb.jdbc", "$base.mariadb")
+    mergeServiceFiles()
+    // 只打包這兩個函式庫本身
+    dependencies {
+        include(dependency("com.zaxxer:HikariCP"))
+        include(dependency("org.mariadb.jdbc:mariadb-java-client"))
+    }
+    exclude("META-INF/maven/**", "META-INF/versions/*/module-info.class", "module-info.class")
 }
 
 tasks.jar {

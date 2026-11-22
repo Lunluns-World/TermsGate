@@ -55,7 +55,7 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 - **最新已公告版本** = `published_at <= 今天` 的版本中，最大者
 - 玩家的版本 = 資料庫中該玩家、該條款最大的 `version`
 
-判斷結果：
+判斷結果（「沒有紀錄」時，只要有任何已公告版本就必須同意，**不等生效日**；例如 11/24 公告、12/01 生效，11/24 起沒有紀錄的玩家就會被送進 limbo）：
 
 | 狀態 | 條件 | 處理 |
 |---|---|---|
@@ -119,11 +119,12 @@ CREATE TABLE IF NOT EXISTS terms_acceptance (
   version     VARCHAR(16) NOT NULL,
   accepted_at BIGINT      NOT NULL,  -- unix 毫秒，顯示時轉為 Asia/Taipei
   method      VARCHAR(16) NOT NULL,  -- limbo / in_game / acknowledged
-  PRIMARY KEY (uuid, document, version)
+  PRIMARY KEY (uuid, document, version),
+  INDEX idx_terms_acceptance_name (name)
 );
 ```
 
-- 只新增，不覆蓋、不刪除舊紀錄（作為同意證據）
+- 只新增，不覆蓋、不刪除舊紀錄（作為同意證據）；同一玩家、條款、版本重複同意時保留最早那筆
 - `/terms status <玩家>`：線上玩家直接查；離線玩家以紀錄中的 `name` 查 UUID
 - **不得儲存 IP 或其他個資**（玩家名稱除外，僅存於上表）
 - 所有資料庫與網路操作必須非同步，不可阻塞 Velocity 事件執行緒；事件中需要等待結果時使用 `EventTask.async` 或 `EventTask.resumeWhenComplete`

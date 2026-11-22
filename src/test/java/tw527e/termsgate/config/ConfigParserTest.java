@@ -74,6 +74,14 @@ class ConfigParserTest {
     }
 
     @Test
+    void 資料庫主機與名稱不可改變JDBC網址() throws Exception {
+        assertEquals(1, problems(VALID.replace("host: \"localhost\"", "host: \"evil/x?a=b\"")).size());
+        assertEquals(1, problems(VALID.replace("name: \"termsgate\"", "name: \"db?allowLocalInfile=true\"")).size());
+        ConfigParser.parse(yaml(VALID.replace("host: \"localhost\"", "host: \"[::1]\"")));
+        ConfigParser.parse(yaml(VALID.replace("host: \"localhost\"", "host: \"db.example-1.local\"")));
+    }
+
+    @Test
     void 密碼不會出現在toString() throws Exception {
         PluginConfig config = ConfigParser.parse(yaml(VALID.replace("password: \"\"", "password: \"secret\"")));
         assertTrue(!config.toString().contains("secret"));

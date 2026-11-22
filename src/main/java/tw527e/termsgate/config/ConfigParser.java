@@ -19,6 +19,10 @@ public final class ConfigParser {
     /** 條款代號會出現在網址與資料庫（VARCHAR(32)）中，只允許安全字元。 */
     private static final Pattern DOCUMENT = Pattern.compile("[a-z0-9_-]{1,32}");
 
+    /** 資料庫主機與名稱會放進 JDBC 網址，只允許不會改變網址結構的字元。 */
+    private static final Pattern DB_HOST = Pattern.compile("[A-Za-z0-9._-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}]");
+    private static final Pattern DB_NAME = Pattern.compile("[A-Za-z0-9_$-]{1,64}");
+
     private ConfigParser() {
     }
 
@@ -39,11 +43,17 @@ public final class ConfigParser {
         Boolean failOpen = bool(root, problems, "fail_open");
 
         String host = string(root, problems, "database", "host");
+        if (host != null && !DB_HOST.matcher(host).matches()) {
+            problems.add("database.host 含有不支援的字元：" + host);
+        }
         Integer port = integer(root, problems, "database", "port");
         if (port != null && (port < 1 || port > 65535)) {
             problems.add("database.port 必須介於 1 到 65535：" + port);
         }
         String dbName = string(root, problems, "database", "name");
+        if (dbName != null && !DB_NAME.matcher(dbName).matches()) {
+            problems.add("database.name 只能使用英數、底線、$、連字號：" + dbName);
+        }
         String user = string(root, problems, "database", "user");
         String password = rawString(root, problems, "database", "password");
 

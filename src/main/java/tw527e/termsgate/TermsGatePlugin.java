@@ -15,6 +15,9 @@ import tw527e.termsgate.config.ConfigException;
 import tw527e.termsgate.config.ConfigManager;
 import tw527e.termsgate.config.PluginConfig;
 import tw527e.termsgate.github.GitHubClient;
+import tw527e.termsgate.storage.MariaDbAcceptanceStore;
+import tw527e.termsgate.storage.Storage;
+import tw527e.termsgate.storage.StorageException;
 import tw527e.termsgate.terms.TermsCache;
 import tw527e.termsgate.terms.TermsRepository;
 
@@ -35,6 +38,7 @@ public final class TermsGatePlugin {
     private final Clock clock = Clock.systemUTC();
 
     private TermsUpdater updater;
+    private Storage storage;
 
     @Inject
     public TermsGatePlugin(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -54,6 +58,9 @@ public final class TermsGatePlugin {
         }
         PluginConfig config = configs.config();
 
+        storage = new Storage(logger, MariaDbAcceptanceStore::new);
+        applyDatabase();
+
         TermsRepository repository = new TermsRepository(
                 new GitHubClient(VERSION), new TermsCache(dataDirectory.resolve("terms-cache.json"), logger), logger);
         repository.loadCache(config.githubRepo(), config.requiredDocuments());
@@ -62,6 +69,7 @@ public final class TermsGatePlugin {
         updater.refreshNow();
 
         new TermsCommand(configs, repository, clock, logger, () -> {
+            applyDatabase();
             updater.schedule();
             return updater.refreshNow();
         }).register(proxy.getCommandManager(), this);
@@ -69,10 +77,22 @@ public final class TermsGatePlugin {
         logger.info("TermsGate 已啟用，必要條款：{}", config.requiredDocuments());
     }
 
+    /** 套用目前的資料庫設定；設定沒變時沿用原本的連線池。 */
+    private void applyDatabase() {
+        try {
+            storage.apply(configs.config().database());
+        } catch (StorageException e) {
+            logger.warn("資料庫設定無效：{}", e.getMessage());
+        }
+    }
+
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         if (updater != null) {
             updater.stop();
+        }
+        if (storage != null) {
+            storage.close();
         }
     }
 }
