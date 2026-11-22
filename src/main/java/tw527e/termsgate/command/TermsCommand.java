@@ -6,10 +6,18 @@ import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.CommandSource;
+import java.time.Clock;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.slf4j.Logger;
 import tw527e.termsgate.config.ConfigException;
 import tw527e.termsgate.config.ConfigManager;
+import tw527e.termsgate.config.Messages;
+import tw527e.termsgate.terms.RefreshResult;
+import tw527e.termsgate.terms.TermsDates;
+import tw527e.termsgate.terms.TermsRepository;
 
 /** /terms（別名 /rules）指令。 */
 public final class TermsCommand {
@@ -17,11 +25,19 @@ public final class TermsCommand {
     public static final String ADMIN_PERMISSION = "termsgate.admin";
 
     private final ConfigManager configs;
+    private final TermsRepository repository;
+    private final Clock clock;
     private final Logger logger;
+    /** 設定檔重新讀取後要做的事（重新排程並讀取 GitHub）。 */
+    private final Supplier<CompletableFuture<RefreshResult>> afterReload;
 
-    public TermsCommand(ConfigManager configs, Logger logger) {
+    public TermsCommand(ConfigManager configs, TermsRepository repository, Clock clock, Logger logger,
+                        Supplier<CompletableFuture<RefreshResult>> afterReload) {
         this.configs = configs;
+        this.repository = repository;
+        this.clock = clock;
         this.logger = logger;
+        this.afterReload = afterReload;
     }
 
     public void register(CommandManager manager, Object plugin) {
@@ -44,9 +60,9 @@ public final class TermsCommand {
                         }));
     }
 
-    /** 顯示各條款目前版本與連結。條款資料在階段二接上，目前只顯示尚未載入。 */
     private void showOverview(CommandSource source) {
-        source.sendMessage(configs.messages().get("terms.not_loaded"));
+        source.sendMessage(TermsOverview.render(configs.messages(), repository.snapshot(),
+                configs.config().requiredDocuments(), TermsDates.today(clock)));
     }
 
     private void reload(CommandSource source) {
@@ -59,5 +75,20 @@ public final class TermsCommand {
             source.sendMessage(configs.messages().get("reload.failed",
                     Placeholder.unparsed("error", e.getMessage())));
         }
+        afterReload.get().thenAccept(result -> source.sendMessage(describe(configs.messages(), result)));
+    }
+
+    private static net.kyori.adventure.text.Component describe(Messages messages, RefreshResult result) {
+        if (result.tag() == null) {
+            return messages.get("reload.github_failed",
+                    Placeholder.unparsed("error", result.failures().getOrDefault("*", "")));
+        }
+        if (!result.fullySucceeded()) {
+            String failures = result.failures().entrySet().stream()
+                    .map(e -> e.getKey() + "（" + e.getValue() + "）")
+                    .collect(Collectors.joining("、"));
+            return messages.get("reload.github_partial", Placeholder.unparsed("failures", failures));
+        }
+        return messages.get("reload.github_success", Placeholder.unparsed("tag", result.tag()));
     }
 }

@@ -82,7 +82,7 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 
 ### 一般更新（不需同意）
 - 登入時顯示提示（含變更摘要與連結），附「知道了」按鈕，直到玩家處理為止
-- 「知道了」的記錄方式：待確認
+- 按「知道了」後寫入資料庫，`method` 為 `acknowledged`，之後不再顯示
 
 ## 條款提示訊息
 
@@ -98,7 +98,11 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 - `[查看條款]`：`ClickEvent.openUrl`，連到該版本 tag 的條款全文
 - `[同意]`：**`ClickEvent.suggestCommand("/terms accept <document>")`**，只填入聊天欄，玩家要自己按 Enter 送出。**不可用 `runCommand`**
   - 滑鼠懸停顯示說明：「點擊後會填入指令，按下 Enter 即同意此版本的條款」
-- 一般更新（不需同意）的那一行不放 `[同意]`，改放 `[知道了]` 按鈕
+- 每一行放 `[同意]` 還是 `[知道了]`：
+  - 玩家沒有紀錄，或在「玩家版本 < v ≤ 最新已公告版本」之間有任何 `require_accept == true` 的已公告版本 v（包含尚未生效的）→ `[同意]`
+  - 否則（中間都是不需同意的更新）→ `[知道了]`（`/terms acknowledge <document>`）
+  - 理由：同意新版即涵蓋舊版，所以不能用「知道了」跳過需要同意的版本
+- `/terms accept`（不帶條款名稱，機器人使用）＝同意目前顯示的所有條款
 - 顯示提示時，把「這次顯示給該玩家的各條款版本」存在記憶體（以 UUID 為 key）
 - `/terms accept` 時：
   - 記錄的是上述暫存的版本，不是當下最新版本
@@ -114,7 +118,7 @@ CREATE TABLE IF NOT EXISTS terms_acceptance (
   document    VARCHAR(32) NOT NULL,
   version     VARCHAR(16) NOT NULL,
   accepted_at BIGINT      NOT NULL,  -- unix 毫秒，顯示時轉為 Asia/Taipei
-  method      VARCHAR(16) NOT NULL,  -- limbo / in_game
+  method      VARCHAR(16) NOT NULL,  -- limbo / in_game / acknowledged
   PRIMARY KEY (uuid, document, version)
 );
 ```
@@ -147,7 +151,8 @@ database:
 | 指令 | 權限 | 說明 |
 |---|---|---|
 | `/terms`、`/rules` | 無 | 顯示各條款目前版本與連結 |
-| `/terms accept <document>` | 無 | 同意目前顯示的該份條款 |
+| `/terms accept [document]` | 無 | 同意目前顯示的該份條款；不帶名稱時同意所有顯示中的條款 |
+| `/terms acknowledge <document>` | 無 | 一般更新的「知道了」 |
 | `/terms decline` | 無 | 在 limbo 中：不同意並踢出；在遊戲中：不踢人，提示下次登入或切換分流時需同意 |
 | `/terms status <玩家>` | `termsgate.admin` | 查詢玩家各條款同意的版本與時間 |
 | `/terms reload` | `termsgate.admin` | 立即重新讀取 GitHub 與設定檔 |
@@ -173,7 +178,8 @@ database:
 - 同意時資料庫寫入失敗：仍然放行，並提示玩家「因未成功寫入，下次可能需要再次同意」；多份條款都寫入失敗也一樣放行
 - `required_documents` 中的條款在該 tag 下找不到 json：視為讀取失敗，沿用上一份有效資料；沒有上一份時依 `fail_open`
 - `limbo_server` 不存在或無法連線：放行並記錄錯誤，不可讓玩家卡住
-- json 格式錯誤：忽略該次讀取，沿用上一份有效資料
+- json 格式錯誤：忽略該次讀取，沿用上一份有效資料（每份條款各自沿用，連結使用該份資料當時的 tag）
+- 設定檔有誤：啟動時記錄錯誤並不啟用 TermsGate；`/terms reload` 時沿用原本的設定
 - 機器人帳號同樣需要同意，由機器人程式自行送出 `/terms accept`
 
 ## 開發規範

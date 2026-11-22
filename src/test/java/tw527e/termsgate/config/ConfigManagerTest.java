@@ -69,7 +69,7 @@ class ConfigManagerTest {
     void 訊息檔可以讀取並套用前綴() throws Exception {
         ConfigManager manager = new ConfigManager(dir);
         manager.reload();
-        String text = PlainTextComponentSerializer.plainText().serialize(manager.messages().get("terms.not_loaded"));
-        assertEquals("[Lunlun's World] 條款資料尚未載入，請稍後再試。", text);
+        String text = PlainTextComponentSerializer.plainText().serialize(manager.messages().get("terms.overview_header"));
+        assertEquals("[Lunlun's World] 目前的服務條款", text);
     }
 }

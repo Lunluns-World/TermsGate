@@ -5,10 +5,26 @@
 prefix: "<gold>[Lunlun's World]</gold>"
 
 terms:
-  # /terms、/rules：條款資料尚未載入時
-  not_loaded: "<prefix> <gray>條款資料尚未載入，請稍後再試。</gray>"
+  # /terms、/rules 的標題
+  overview_header: "<prefix> <yellow>目前的服務條款</yellow>"
+  # 每份條款一行。<title> 條款名稱、<version> 版本、<effective> 生效日（MM/dd）、<summary> 變更摘要、<view> [查看條款] 按鈕
+  overview_line: "<gray>- </gray><white><title></white> <yellow><version></yellow><gray>（<effective> 起生效）：<summary></gray> <view>"
+  # 讀不到該份條款時。<document> 條款代號
+  overview_unavailable: "<gray>- <document>：目前無法讀取條款資料</gray>"
+  # 該份條款還沒有任何已公告的版本時。<title> 條款名稱
+  overview_unpublished: "<gray>- <title>：尚未公告任何版本</gray>"
+
+buttons:
+  view: "<aqua>[查看條款]</aqua>"
+  view_hover: "<gray>在瀏覽器開啟條款全文</gray>"
 
 reload:
+  success: "<prefix> <green>已重新讀取設定檔與訊息檔，正在讀取 GitHub…</green>"
   # <error>：錯誤內容
-  success: "<prefix> <green>已重新讀取設定檔與訊息檔。</green>"
-  failed: "<prefix> <red>設定檔有誤，已沿用原本的設定：<error></red>"
+  failed: "<prefix> <red>設定檔有誤，已沿用原本的設定：<error></red> <gray>正在讀取 GitHub…</gray>"
+  # <tag>：release tag
+  github_success: "<prefix> <green>已讀取條款（tag <tag>）。</green>"
+  # <failures>：失敗的條款與原因
+  github_partial: "<prefix> <yellow>部分條款讀取失敗，已沿用舊資料：<failures></yellow>"
+  # <error>：錯誤內容
+  github_failed: "<prefix> <red>無法讀取 GitHub，已沿用目前資料：<error></red>"
