@@ -1,0 +1,14 @@
+# TermsGate 訊息檔（MiniMessage 格式：https://docs.advntr.dev/minimessage/format.html）
+# 每則訊息都可以使用 <prefix>；各訊息可用的其他佔位符寫在該訊息上方。
+# 想要多行訊息時，可以寫成清單，每個項目一行。
+
+prefix: "<gold>[Lunlun's World]</gold>"
+
+terms:
+  # /terms、/rules：條款資料尚未載入時
+  not_loaded: "<prefix> <gray>條款資料尚未載入，請稍後再試。</gray>"
+
+reload:
+  # <error>：錯誤內容
+  success: "<prefix> <green>已重新讀取設定檔與訊息檔。</green>"
+  failed: "<prefix> <red>設定檔有誤，已沿用原本的設定：<error></red>"

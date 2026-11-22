@@ -1,0 +1,31 @@
+# TermsGate 設定檔
+
+# 條款所在的 GitHub 倉庫（owner/name）
+github_repo: "Lunluns-World/Rules-Terms"
+
+# 玩家必須處理的條款（對應倉庫中 terms/<document>.json）
+required_documents: ["general", "minecraft"]
+
+# limbo 伺服器名稱（與 velocity-limbo-handler 共用同一台）
+limbo_server: "limbo"
+
+# 每隔幾分鐘重新讀取一次 GitHub
+check_interval_minutes: 30
+
+# 遊玩中有新版本生效時，每隔幾分鐘在聊天欄提醒一次
+reminder_interval_minutes: 30
+
+# 在 limbo 中超過幾分鐘未回應就踢出
+limbo_timeout_minutes: 10
+
+# 讀不到資料時是否放行（GitHub 無快取、或資料庫無法連線）
+#   true：放行，玩家照常遊玩
+#   false：踢出並顯示「暫時無法驗證條款」
+fail_open: true
+
+database:
+  host: "localhost"
+  port: 3306
+  name: "termsgate"
+  user: "termsgate"
+  password: ""

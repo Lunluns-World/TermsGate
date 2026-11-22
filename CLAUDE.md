@@ -1,0 +1,184 @@
+# TermsGate
+
+Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄玩家同意紀錄，未同意者送往 limbo 伺服器同意後才放行。
+
+> 專案名稱 TermsGate 為暫定，可自行更改。
+
+## 技術規格
+
+- 平台：Velocity 4.3.1 插件（不是 Paper 插件）
+- 語言：Java 25（Velocity 4.3.1 API 以 Java 25 編譯）
+- 套件名稱：`tw527e.termsgate`
+- 建置：Gradle（Kotlin DSL），輸出單一 shaded jar
+- 資料庫：MariaDB（MariaDB Connector/J），連線池用 HikariCP（兩者都需 relocate）
+- JSON：Gson（Velocity 內建，不需 shade）
+- YAML：Configurate YAML（Velocity 內建，不需 shade）
+- 訊息格式：Adventure / MiniMessage，所有玩家看到的文字放在 `messages.yml`，預設為繁體中文
+- 時區：所有日期判斷一律使用 `Asia/Taipei`
+
+## 條款資料來源
+
+- 倉庫：`Lunluns-World/Rules-Terms`（公開）
+- 最新發布版本：`GET https://api.github.com/repos/{repo}/releases/latest`，取 `tag_name`
+- 條款資料：`https://raw.githubusercontent.com/{repo}/{tag}/terms/{document}.json`
+  - 一律讀取 **tag** 底下的檔案，不可讀 `main` 或 `dev`
+- 每份條款一個 json，格式：
+
+```json
+{
+  "document": "minecraft",
+  "title": "Minecraft 服務條款",
+  "file": "Minecraft.md",
+  "versions": [
+    {
+      "version": "2026.12.01",
+      "published_at": "2026-11-24",
+      "effective_at": "2026-12-01",
+      "require_accept": true,
+      "summary": "首次發布"
+    }
+  ]
+}
+```
+
+- 版本號固定 `YYYY.MM.DD`（補零），可直接用字串比較大小
+- 條款全文連結：`https://github.com/{repo}/blob/{tag}/{file}`
+- 讀取頻率：每 `check_interval_minutes` 分鐘一次；另提供 `/terms reload`
+- 讀取成功後寫入本機快取（plugin data folder）；GitHub 無法連線時使用快取
+- GitHub API 未驗證限制為每小時 60 次，請求要帶 `User-Agent`
+
+## 版本判斷邏輯
+
+對 `required_documents` 中的每一份條款：
+
+- **最低必要版本** = `require_accept == true` 且 `effective_at <= 今天` 的版本中，最大者
+- **最新已公告版本** = `published_at <= 今天` 的版本中，最大者
+- 玩家的版本 = 資料庫中該玩家、該條款最大的 `version`
+
+判斷結果：
+
+| 狀態 | 條件 | 處理 |
+|---|---|---|
+| 必須同意 | 玩家沒有紀錄，或玩家版本 < 最低必要版本 | 進入 limbo 流程 |
+| 顯示通知 | 玩家版本 < 最新已公告版本，但不需強制 | 登入時顯示提示，不強制 |
+| 正常 | 其他 | 不處理 |
+
+同意時記錄的是 **最新已公告版本**（新版包含舊版規定，同意新版即涵蓋舊版）。
+
+## 玩家流程
+
+### 登入（PlayerChooseInitialServerEvent）與切換分流（ServerPreConnectEvent）
+- 任一必要條款為「必須同意」→ 改送 `limbo_server`，並記住原本要去的伺服器
+- 在 limbo 中顯示條款提示；玩家 `/terms accept` 後，送往原本要去的伺服器
+- `/terms decline` → 踢出，顯示「需同意條款才能遊玩」
+- 停留 limbo 超過 `limbo_timeout_minutes` 未回應 → 踢出
+- 下次登入重新顯示
+
+### 正在遊玩時新版本生效
+- **不強制傳送**
+- 每 `reminder_interval_minutes` 分鐘在聊天欄提醒一次
+- 玩家在遊戲中同意即記錄，下次登入或切換分流不再送 limbo
+- 未同意者，下次登入或切換分流時才送 limbo
+
+### 一般更新（不需同意）
+- 登入時顯示提示（含變更摘要與連結），附「知道了」按鈕，直到玩家處理為止
+- 「知道了」的記錄方式：待確認
+
+## 條款提示訊息
+
+範例：
+
+```
+[Lunlun's World] 服務條款已更新
+- Minecraft 服務條款 2026.12.01（12/01 起生效）：首次發布 [查看條款] [同意]
+- 全平台通用服務條款 2026.12.15（12/15 起生效）：首次發布 [查看條款] [同意]
+```
+
+- 生效日寫在每一行，各條款分開同意
+- `[查看條款]`：`ClickEvent.openUrl`，連到該版本 tag 的條款全文
+- `[同意]`：**`ClickEvent.suggestCommand("/terms accept <document>")`**，只填入聊天欄，玩家要自己按 Enter 送出。**不可用 `runCommand`**
+  - 滑鼠懸停顯示說明：「點擊後會填入指令，按下 Enter 即同意此版本的條款」
+- 一般更新（不需同意）的那一行不放 `[同意]`，改放 `[知道了]` 按鈕
+- 顯示提示時，把「這次顯示給該玩家的各條款版本」存在記憶體（以 UUID 為 key）
+- `/terms accept` 時：
+  - 記錄的是上述暫存的版本，不是當下最新版本
+  - 若暫存版本已不是最新（送出前剛好有新版本發布），不記錄，重新顯示最新提示
+  - 沒有暫存提示時（例如玩家直接手打指令），先顯示提示，不直接記錄
+
+## 資料庫
+
+```sql
+CREATE TABLE IF NOT EXISTS terms_acceptance (
+  uuid        CHAR(36)    NOT NULL,
+  name        VARCHAR(16) NOT NULL,  -- 同意當下的玩家名稱（伺服器為 online mode）
+  document    VARCHAR(32) NOT NULL,
+  version     VARCHAR(16) NOT NULL,
+  accepted_at BIGINT      NOT NULL,  -- unix 毫秒，顯示時轉為 Asia/Taipei
+  method      VARCHAR(16) NOT NULL,  -- limbo / in_game
+  PRIMARY KEY (uuid, document, version)
+);
+```
+
+- 只新增，不覆蓋、不刪除舊紀錄（作為同意證據）
+- `/terms status <玩家>`：線上玩家直接查；離線玩家以紀錄中的 `name` 查 UUID
+- **不得儲存 IP 或其他個資**（玩家名稱除外，僅存於上表）
+- 所有資料庫與網路操作必須非同步，不可阻塞 Velocity 事件執行緒；事件中需要等待結果時使用 `EventTask.async` 或 `EventTask.resumeWhenComplete`
+
+## 設定檔（config.yml）
+
+```yaml
+github_repo: "Lunluns-World/Rules-Terms"
+required_documents: ["general", "minecraft"]
+limbo_server: "limbo"
+check_interval_minutes: 30
+reminder_interval_minutes: 30
+limbo_timeout_minutes: 10
+fail_open: true        # 讀不到資料時是否放行：true 照常遊玩，false 踢出並顯示「暫時無法驗證條款」
+database:
+  host: "localhost"
+  port: 3306
+  name: "termsgate"
+  user: "termsgate"
+  password: ""
+```
+
+## 指令與權限
+
+| 指令 | 權限 | 說明 |
+|---|---|---|
+| `/terms`、`/rules` | 無 | 顯示各條款目前版本與連結 |
+| `/terms accept <document>` | 無 | 同意目前顯示的該份條款 |
+| `/terms decline` | 無 | 在 limbo 中：不同意並踢出；在遊戲中：不踢人，提示下次登入或切換分流時需同意 |
+| `/terms status <玩家>` | `termsgate.admin` | 查詢玩家各條款同意的版本與時間 |
+| `/terms reload` | `termsgate.admin` | 立即重新讀取 GitHub 與設定檔 |
+
+## 現有環境（必須相容）
+
+- **limbo 伺服器使用 PicoLimbo**：不能安裝插件，所有邏輯（指令、訊息、逾時、轉送）都必須在 Velocity 端完成
+- **Velocity 已安裝 velocity-limbo-handler 2.0.0**（VLH，`AkselGlyholt/velocity-limbo-handler`）：後端斷線時會把玩家暫存到 limbo，恢復後自動送回原伺服器
+- 調查結論：
+  - VLH 送人用 `createConnectionRequest().connect()`，會觸發 `ServerPreConnectEvent`，TermsGate 可攔截
+  - VLH 會把**任何**進入它 limbo 的玩家排進佇列並每 3 秒嘗試送出，不協調的話會無限重試
+- **採用方式：TermsGate 與 VLH 共用同一台 limbo**，透過 VLH 2.0 Developer API（`velocity-limbo-handler-api`，compileOnly、不 shade）協調：
+  - 玩家待同意時用 `holdPlayer`（切換分流時用 `enterLimbo(... withInitialHold)`）讓 VLH 不送走他
+  - 同意後先 `retargetPlayer` 到原本要去的伺服器，再釋放 hold，由 VLH 負責送人與排隊
+  - VLH 未載入或回報 NOT_READY 時，TermsGate 自行處理
+- `ServerPreConnectEvent` 以最後順序再檢查一次（看 `getResult().getServer()`）：**未同意條款的玩家，不能經由任何路徑進入 `limbo_server` 以外的伺服器**
+  - 唯一例外：`limbo_server` 不存在或無法連線時放行（優先度較高）
+
+## 異常處理
+
+- GitHub 無法連線：使用本機快取；連快取都沒有時，依 `fail_open` 決定放行或拒絕，並記錄警告
+- 資料庫無法連線：依 `fail_open` 處理，並記錄警告
+- 同意時資料庫寫入失敗：仍然放行，並提示玩家「因未成功寫入，下次可能需要再次同意」；多份條款都寫入失敗也一樣放行
+- `required_documents` 中的條款在該 tag 下找不到 json：視為讀取失敗，沿用上一份有效資料；沒有上一份時依 `fail_open`
+- `limbo_server` 不存在或無法連線：放行並記錄錯誤，不可讓玩家卡住
+- json 格式錯誤：忽略該次讀取，沿用上一份有效資料
+- 機器人帳號同樣需要同意，由機器人程式自行送出 `/terms accept`
+
+## 開發規範
+
+- 使用者以繁體中文溝通，程式碼註解與 commit 訊息使用繁體中文
+- Git commit 一律使用 `TW527E <github@tw527e.zip>`，不可在 commit 資訊中使用其他 email
+- 核心判斷邏輯（版本計算、暫存比對）要和 Velocity API 分離，並撰寫單元測試
+- 不得新增未在本文件列出的資料蒐集
