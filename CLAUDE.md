@@ -67,11 +67,14 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 
 ## 玩家流程
 
-### 登入（PlayerChooseInitialServerEvent）與切換分流（ServerPreConnectEvent）
+### 登入與切換分流
+- 實作：登入的第一次連線也會觸發 `ServerPreConnectEvent`，因此登入與切換分流都在 `ServerPreConnectEvent`（最後順序）統一判斷
 - 任一必要條款為「必須同意」→ 改送 `limbo_server`，並記住原本要去的伺服器
 - 在 limbo 中顯示條款提示；玩家 `/terms accept` 後，送往原本要去的伺服器
 - `/terms decline` → 踢出，顯示「需同意條款才能遊玩」
-- 停留 limbo 超過 `limbo_timeout_minutes` 未回應 → 踢出
+- 在 limbo 中每分鐘重新顯示一次提示
+- 停留 limbo 超過 `limbo_timeout_minutes` 未回應 → 踢出（從進入 limbo 起算，只同意部分條款不會重新計時）
+- limbo 當機或連不上時放行：放開 VLH 的 hold，若 VLH 因佇列把玩家改送回 limbo，改回原本的目的地
 - 下次登入重新顯示
 
 ### 正在遊玩時新版本生效

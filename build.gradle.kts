@@ -9,6 +9,9 @@ version = "0.1.0"
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://jitpack.io") {
+        content { includeGroupByRegex("com\\.github\\.AkselGlyholt.*") }
+    }
 }
 
 val velocityVersion = "4.3.1"
@@ -17,6 +20,8 @@ dependencies {
     // Velocity 本身已內建 Adventure、MiniMessage、Gson、Configurate，因此只在編譯期使用
     compileOnly("com.velocitypowered:velocity-api:$velocityVersion")
     annotationProcessor("com.velocitypowered:velocity-api:$velocityVersion")
+    // velocity-limbo-handler 2.0 Developer API：由 VLH 本身提供，不可 shade
+    compileOnly("com.github.AkselGlyholt.velocity-limbo-handler:velocity-limbo-handler-api:v2.0.0")
 
     // 需要打包進 jar 的函式庫（皆會 relocate）；SLF4J 由 Velocity 提供
     implementation("com.zaxxer:HikariCP:7.1.0") {

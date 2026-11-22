@@ -1,6 +1,12 @@
 package tw527e.termsgate.command;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.velocitypowered.api.proxy.Player;
+import java.util.Optional;
+import java.util.function.Consumer;
+import tw527e.termsgate.gate.GateService;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandManager;
@@ -30,9 +36,11 @@ public final class TermsCommand {
     private final Logger logger;
     /** 設定檔重新讀取後要做的事（重新排程並讀取 GitHub）。 */
     private final Supplier<CompletableFuture<RefreshResult>> afterReload;
+    private final GateService gate;
 
     public TermsCommand(ConfigManager configs, TermsRepository repository, Clock clock, Logger logger,
-                        Supplier<CompletableFuture<RefreshResult>> afterReload) {
+                        Supplier<CompletableFuture<RefreshResult>> afterReload, GateService gate) {
+        this.gate = gate;
         this.configs = configs;
         this.repository = repository;
         this.clock = clock;
@@ -52,12 +60,42 @@ public final class TermsCommand {
                     showOverview(ctx.getSource());
                     return Command.SINGLE_SUCCESS;
                 })
+                .then(BrigadierCommand.literalArgumentBuilder("accept")
+                        .executes(ctx -> asPlayer(ctx, player -> gate.accept(player, Optional.empty())))
+                        .then(documentArgument()
+                                .executes(ctx -> asPlayer(ctx, player -> gate.accept(player,
+                                        Optional.of(StringArgumentType.getString(ctx, "document")))))))
+                .then(BrigadierCommand.literalArgumentBuilder("acknowledge")
+                        .then(documentArgument()
+                                .executes(ctx -> asPlayer(ctx, player -> gate.acknowledge(player,
+                                        StringArgumentType.getString(ctx, "document"))))))
+                .then(BrigadierCommand.literalArgumentBuilder("decline")
+                        .executes(ctx -> asPlayer(ctx, gate::decline)))
                 .then(BrigadierCommand.literalArgumentBuilder("reload")
                         .requires(source -> source.hasPermission(ADMIN_PERMISSION))
                         .executes(ctx -> {
                             reload(ctx.getSource());
                             return Command.SINGLE_SUCCESS;
                         }));
+    }
+
+    private com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSource, String> documentArgument() {
+        return BrigadierCommand.<String>requiredArgumentBuilder("document", StringArgumentType.word())
+                .suggests((ctx, builder) -> {
+                    if (ctx.getSource() instanceof Player player) {
+                        gate.promptDocuments(player).forEach(builder::suggest);
+                    }
+                    return builder.buildFuture();
+                });
+    }
+
+    private int asPlayer(CommandContext<CommandSource> ctx, Consumer<Player> action) {
+        if (ctx.getSource() instanceof Player player) {
+            action.accept(player);
+        } else {
+            ctx.getSource().sendMessage(configs.messages().get("general.players_only"));
+        }
+        return Command.SINGLE_SUCCESS;
     }
 
     private void showOverview(CommandSource source) {

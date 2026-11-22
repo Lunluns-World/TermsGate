@@ -1,0 +1,8 @@
+{
+  "name": "termsgate-e2e",
+  "private": true,
+  "description": "TermsGate 端對端測試用的 Minecraft 機器人",
+  "dependencies": {
+    "mineflayer": "4.39.0"
+  }
+}

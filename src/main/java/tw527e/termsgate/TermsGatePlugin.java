@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
@@ -14,6 +15,9 @@ import tw527e.termsgate.command.TermsCommand;
 import tw527e.termsgate.config.ConfigException;
 import tw527e.termsgate.config.ConfigManager;
 import tw527e.termsgate.config.PluginConfig;
+import tw527e.termsgate.gate.GateListener;
+import tw527e.termsgate.gate.GateService;
+import tw527e.termsgate.gate.VlhBridgeFactory;
 import tw527e.termsgate.github.GitHubClient;
 import tw527e.termsgate.storage.MariaDbAcceptanceStore;
 import tw527e.termsgate.storage.Storage;
@@ -26,7 +30,8 @@ import tw527e.termsgate.terms.TermsRepository;
         name = "TermsGate",
         version = TermsGatePlugin.VERSION,
         description = "讀取 GitHub 上的條款版本，未同意者送往 limbo 同意後才放行",
-        authors = {"TW527E"})
+        authors = {"TW527E"},
+        dependencies = {@Dependency(id = "velocity-limbo-handler", optional = true)})
 public final class TermsGatePlugin {
 
     public static final String VERSION = "0.1.0";
@@ -39,6 +44,7 @@ public final class TermsGatePlugin {
 
     private TermsUpdater updater;
     private Storage storage;
+    private GateService gate;
 
     @Inject
     public TermsGatePlugin(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -68,11 +74,15 @@ public final class TermsGatePlugin {
         updater.schedule();
         updater.refreshNow();
 
+        gate = new GateService(this, proxy, logger, configs, repository, storage, clock);
+        gate.setBridge(VlhBridgeFactory.create(proxy, this, logger, gate::onEnteredVlhLimbo));
+        proxy.getEventManager().register(this, new GateListener(gate));
+
         new TermsCommand(configs, repository, clock, logger, () -> {
             applyDatabase();
             updater.schedule();
             return updater.refreshNow();
-        }).register(proxy.getCommandManager(), this);
+        }, gate).register(proxy.getCommandManager(), this);
 
         logger.info("TermsGate 已啟用，必要條款：{}", config.requiredDocuments());
     }
@@ -90,6 +100,9 @@ public final class TermsGatePlugin {
     public void onProxyShutdown(ProxyShutdownEvent event) {
         if (updater != null) {
             updater.stop();
+        }
+        if (gate != null) {
+            gate.shutdown();
         }
         if (storage != null) {
             storage.close();

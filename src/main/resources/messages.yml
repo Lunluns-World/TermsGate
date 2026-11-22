@@ -14,9 +14,59 @@ terms:
   # 該份條款還沒有任何已公告的版本時。<title> 條款名稱
   overview_unpublished: "<gray>- <title>：尚未公告任何版本</gray>"
 
+general:
+  players_only: "<prefix> <red>這個指令只能由玩家使用。</red>"
+
+prompt:
+  # 有條款必須同意時的標題
+  header_required: "<prefix> <yellow>服務條款已更新，請同意後再進入伺服器</yellow>"
+  # 只有一般更新時的標題
+  header_notice: "<prefix> <yellow>服務條款已更新</yellow>"
+  # 每份條款一行。<title>、<version>、<effective>（MM/dd）、<summary>、<view> [查看條款]、<action> [同意] 或 [知道了]
+  line: "<gray>- </gray><white><title></white> <yellow><version></yellow><gray>（<effective> 起生效）：<summary></gray> <view> <action>"
+  # 在 limbo 中時加在最後
+  limbo_footer: "<gray>點 [同意] 後按 Enter 送出；不同意請輸入 <white>/terms decline</white>。</gray>"
+
 buttons:
   view: "<aqua>[查看條款]</aqua>"
   view_hover: "<gray>在瀏覽器開啟條款全文</gray>"
+  accept: "<green>[同意]</green>"
+  accept_hover: "<gray>點擊後會填入指令，按下 Enter 即同意此版本的條款</gray>"
+  acknowledge: "<aqua>[知道了]</aqua>"
+  acknowledge_hover: "<gray>點擊後會填入指令，按下 Enter 後不再顯示這則通知</gray>"
+
+accept:
+  # <documents>：同意的條款與版本
+  success: "<prefix> <green>已同意：<documents></green>"
+  released: "<prefix> <green>已同意所有必要條款，正在送你前往伺服器…</green>"
+  stale: "<prefix> <yellow>條款剛剛更新了，請重新確認以下內容。</yellow>"
+  # <document>：條款代號
+  not_in_prompt: "<prefix> <gray>目前沒有需要處理的條款「<document>」。</gray>"
+  nothing: "<prefix> <gray>目前沒有需要同意的條款。</gray>"
+  write_failed: "<prefix> <yellow>同意紀錄寫入失敗。這次仍會讓你進入，但下次登入時可能需要再同意一次。</yellow>"
+
+acknowledge:
+  # <documents>：條款與版本
+  success: "<prefix> <gray>已記下，<documents> 的通知之後不再顯示。</gray>"
+
+decline:
+  in_game: "<prefix> <gray>你可以繼續遊玩，但下次登入或切換分流時需要同意條款。</gray>"
+
+switch:
+  need_accept: "<prefix> <yellow>請先同意條款才能前往其他伺服器。</yellow>"
+  unverifiable: "<prefix> <red>暫時無法驗證條款，請稍後再試。</red>"
+
+release:
+  # <server>：伺服器名稱
+  failed: "<prefix> <red>無法連線到 <server>，請稍後再試。</red>"
+  no_target: "<prefix> <red>找不到可以前往的伺服器，請稍後再試。</red>"
+
+# 踢出訊息（不會加上 <prefix>）
+kick:
+  declined: "<red>需同意條款才能遊玩</red>"
+  # <minutes>：limbo_timeout_minutes
+  timeout: "<red>你在 <minutes> 分鐘內沒有回應服務條款，已中斷連線。</red>\n<gray>下次登入時會再次顯示。</gray>"
+  unverifiable: "<red>暫時無法驗證條款，請稍後再試。</red>"
 
 reload:
   success: "<prefix> <green>已重新讀取設定檔與訊息檔，正在讀取 GitHub…</green>"
