@@ -77,12 +77,14 @@ public final class TermsGatePlugin {
         gate = new GateService(this, proxy, logger, configs, repository, storage, clock);
         gate.setBridge(VlhBridgeFactory.create(proxy, this, logger, gate::onEnteredVlhLimbo));
         proxy.getEventManager().register(this, new GateListener(gate));
+        gate.scheduleReminders();
 
         new TermsCommand(configs, repository, clock, logger, () -> {
             applyDatabase();
             updater.schedule();
+            gate.scheduleReminders();
             return updater.refreshNow();
-        }, gate).register(proxy.getCommandManager(), this);
+        }, gate, proxy, storage).register(proxy.getCommandManager(), this);
 
         logger.info("TermsGate 已啟用，必要條款：{}", config.requiredDocuments());
     }

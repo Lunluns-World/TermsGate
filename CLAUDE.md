@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS terms_acceptance (
 ```
 
 - 只新增，不覆蓋、不刪除舊紀錄（作為同意證據）；同一玩家、條款、版本重複同意時保留最早那筆
-- `/terms status <玩家>`：線上玩家直接查；離線玩家以紀錄中的 `name` 查 UUID
+- `/terms status <玩家>`：線上玩家直接查；離線玩家以紀錄中的 `name` 查 UUID；也可以直接輸入 UUID。主控台可使用
 - **不得儲存 IP 或其他個資**（玩家名稱除外，僅存於上表）
 - 所有資料庫與網路操作必須非同步，不可阻塞 Velocity 事件執行緒；事件中需要等待結果時使用 `EventTask.async` 或 `EventTask.resumeWhenComplete`
 
@@ -157,7 +157,7 @@ database:
 | `/terms`、`/rules` | 無 | 顯示各條款目前版本與連結 |
 | `/terms accept [document]` | 無 | 同意目前顯示的該份條款；不帶名稱時同意所有顯示中的條款 |
 | `/terms acknowledge <document>` | 無 | 一般更新的「知道了」 |
-| `/terms decline` | 無 | 在 limbo 中：不同意並踢出；在遊戲中：不踢人，提示下次登入或切換分流時需同意 |
+| `/terms decline` | 無 | 在 limbo 中：不同意並踢出；在遊戲中：不踢人，提示下次登入或切換分流時需同意（暫存提示保留，之後仍可直接同意） |
 | `/terms status <玩家>` | `termsgate.admin` | 查詢玩家各條款同意的版本與時間 |
 | `/terms reload` | `termsgate.admin` | 立即重新讀取 GitHub 與設定檔 |
 

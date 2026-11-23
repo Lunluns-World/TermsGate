@@ -30,9 +30,11 @@ function done(code) { if (!finished) { finished = true; process.exit(code ?? (fa
 let failed = false;
 function waitFor(re, secs, kick) {
   return new Promise((resolve, reject) => {
-    waiter = { re: new RegExp(re), kick, resolve };
+    const own = { re: new RegExp(re), kick, resolve };
+    waiter = own;
     check();
-    setTimeout(() => { if (waiter) { waiter = null; reject(new Error(`逾時等待 ${kick ? '踢出' : '訊息'} /${re}/`)); } }, secs * 1000);
+    // 只清除自己的 waiter，避免前一個步驟的計時器誤殺後面的步驟
+    setTimeout(() => { if (waiter === own) { waiter = null; reject(new Error(`逾時等待 ${kick ? '踢出' : '訊息'} /${re}/`)); } }, secs * 1000);
   });
 }
 bot.once('login', async () => {

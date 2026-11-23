@@ -9,6 +9,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.scheduler.ScheduledTask;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +56,9 @@ public final class GateService {
     /** 這次顯示給玩家的提示（accept 時比對用）。 */
     private final Map<UUID, Prompt> prompts = new ConcurrentHashMap<>();
     private final Map<UUID, LimboSession> sessions = new ConcurrentHashMap<>();
+
+    private ScheduledTask reminderTask;
+    private int reminderInterval;
 
     private volatile long lastPingAt;
     private volatile boolean lastPingOk;
@@ -432,7 +436,7 @@ public final class GateService {
             player.disconnect(messages().get("kick.declined"));
             return;
         }
-        prompts.remove(player.getUniqueId());
+        // 不清除暫存提示：聊天欄上的 [同意] 仍然有效，玩家之後改變心意可以直接同意
         player.sendMessage(messages().get("decline.in_game"));
     }
 
@@ -517,8 +521,47 @@ public final class GateService {
         }
     }
 
+    // ---------------------------------------------------------------- 遊玩中提醒
+
+    /** 依 reminder_interval_minutes 排程；間隔沒變就保留原本的排程。 */
+    public synchronized void scheduleReminders() {
+        int interval = config().reminderIntervalMinutes();
+        if (reminderTask != null && interval == reminderInterval) {
+            return;
+        }
+        if (reminderTask != null) {
+            reminderTask.cancel();
+        }
+        reminderInterval = interval;
+        reminderTask = proxy.getScheduler().buildTask(plugin, this::remindPlayers)
+                .delay(interval, TimeUnit.MINUTES)
+                .repeat(interval, TimeUnit.MINUTES)
+                .schedule();
+    }
+
+    /** 提醒遊玩中有條款必須同意的玩家（不強制傳送）。 */
+    void remindPlayers() {
+        for (Player player : proxy.getAllPlayers()) {
+            Map<String, String> loaded = versions.get(player.getUniqueId());
+            if (loaded == null || player.getCurrentServer().isEmpty()) {
+                // 紀錄沒有載入（資料庫讀取失敗、依 fail_open 放行）時不提醒
+                continue;
+            }
+            Evaluation evaluation = evaluate(Optional.of(Map.copyOf(loaded)));
+            if (GateEvaluator.shouldRemind(evaluation, isInLimbo(player))) {
+                showPrompt(player, evaluation, false);
+            }
+        }
+    }
+
     /** 關閉插件時放開所有 hold，並停止排程。 */
     public void shutdown() {
+        synchronized (this) {
+            if (reminderTask != null) {
+                reminderTask.cancel();
+                reminderTask = null;
+            }
+        }
         sessions.values().forEach(LimboSession::cancelTasks);
         sessions.clear();
         bridge.shutdown();

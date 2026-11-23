@@ -17,6 +17,14 @@ public final class GateEvaluator {
     }
 
     /**
+     * 遊玩中提醒：不在 limbo 中、且有條款必須同意（例如遊玩中新版本生效）的玩家。不強制傳送，
+     * 下次登入或切換分流時才送 limbo。
+     */
+    public static boolean shouldRemind(Evaluation evaluation, boolean inLimbo) {
+        return !inLimbo && evaluation.kind() == Evaluation.Kind.REQUIRE_ACCEPT;
+    }
+
+    /**
      * @param versions 玩家各條款的最大版本；資料庫讀取失敗時為空
      */
     public static Evaluation evaluate(TermsSnapshot snapshot, List<String> required,

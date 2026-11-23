@@ -21,7 +21,7 @@ public final class PromptRenderer {
      * @param inLimbo 在 limbo 中時加上說明如何離開的結尾
      */
     public static Component render(Messages messages, Evaluation evaluation, boolean inLimbo) {
-        Component result = messages.get(evaluation.hasRequired() ? "prompt.header_required" : "prompt.header_notice");
+        Component result = messages.get(header(evaluation, inLimbo));
         for (DocumentState state : evaluation.promptDocuments()) {
             result = result.append(Component.newline()).append(line(messages, state));
         }
@@ -29,6 +29,14 @@ public final class PromptRenderer {
             result = result.append(Component.newline()).append(messages.get("prompt.limbo_footer"));
         }
         return result;
+    }
+
+    /** 一般更新、在 limbo 中必須同意、遊玩中有新版本生效，各用不同的標題。 */
+    static String header(Evaluation evaluation, boolean inLimbo) {
+        if (!evaluation.hasRequired()) {
+            return "prompt.header_notice";
+        }
+        return inLimbo ? "prompt.header_required" : "prompt.header_in_game";
     }
 
     private static Component line(Messages messages, DocumentState state) {

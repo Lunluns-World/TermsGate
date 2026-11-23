@@ -37,10 +37,13 @@ public final class TermsCommand {
     /** 設定檔重新讀取後要做的事（重新排程並讀取 GitHub）。 */
     private final Supplier<CompletableFuture<RefreshResult>> afterReload;
     private final GateService gate;
+    private final StatusCommand status;
 
     public TermsCommand(ConfigManager configs, TermsRepository repository, Clock clock, Logger logger,
-                        Supplier<CompletableFuture<RefreshResult>> afterReload, GateService gate) {
+                        Supplier<CompletableFuture<RefreshResult>> afterReload, GateService gate,
+                        com.velocitypowered.api.proxy.ProxyServer proxy, tw527e.termsgate.storage.Storage storage) {
         this.gate = gate;
+        this.status = new StatusCommand(proxy, configs, repository, storage, clock, logger);
         this.configs = configs;
         this.repository = repository;
         this.clock = clock;
@@ -71,6 +74,17 @@ public final class TermsCommand {
                                         StringArgumentType.getString(ctx, "document"))))))
                 .then(BrigadierCommand.literalArgumentBuilder("decline")
                         .executes(ctx -> asPlayer(ctx, gate::decline)))
+                .then(BrigadierCommand.literalArgumentBuilder("status")
+                        .requires(source -> source.hasPermission(ADMIN_PERMISSION))
+                        .then(BrigadierCommand.<String>requiredArgumentBuilder("player", StringArgumentType.word())
+                                .suggests((ctx, builder) -> {
+                                    status.onlineNames().forEach(builder::suggest);
+                                    return builder.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    status.execute(ctx.getSource(), StringArgumentType.getString(ctx, "player"));
+                                    return Command.SINGLE_SUCCESS;
+                                })))
                 .then(BrigadierCommand.literalArgumentBuilder("reload")
                         .requires(source -> source.hasPermission(ADMIN_PERMISSION))
                         .executes(ctx -> {

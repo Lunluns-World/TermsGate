@@ -22,6 +22,8 @@ prompt:
   header_required: "<prefix> <yellow>服務條款已更新，請同意後再進入伺服器</yellow>"
   # 只有一般更新時的標題
   header_notice: "<prefix> <yellow>服務條款已更新</yellow>"
+  # 遊玩中有新版本生效時的提醒標題（每 reminder_interval_minutes 分鐘一次）
+  header_in_game: "<prefix> <yellow>服務條款有新版本已生效，請同意；未同意者下次登入或切換分流時需要先同意</yellow>"
   # 每份條款一行。<title>、<version>、<effective>（MM/dd）、<summary>、<view> [查看條款]、<action> [同意] 或 [知道了]
   line: "<gray>- </gray><white><title></white> <yellow><version></yellow><gray>（<effective> 起生效）：<summary></gray> <view> <action>"
   # 在 limbo 中時加在最後
@@ -60,6 +62,28 @@ release:
   # <server>：伺服器名稱
   failed: "<prefix> <red>無法連線到 <server>，請稍後再試。</red>"
   no_target: "<prefix> <red>找不到可以前往的伺服器，請稍後再試。</red>"
+
+status:
+  # /terms status。<name> 玩家名稱、<uuid>
+  header: "<prefix> <yellow><name></yellow><gray>（<uuid>）的同意紀錄</gray>"
+  # <title> 條款名稱、<document> 代號、<state> 目前狀態
+  document: "<white><title></white> <gray>—</gray> <state>"
+  # <version>、<time>（台北時間）、<method> 同意方式、<name> 當時的玩家名稱
+  record: "<gray>  · <version>　<time>　<method>　<name></gray>"
+  no_records: "<gray>  · 沒有紀錄</gray>"
+  # <name>：查詢的文字
+  not_found: "<prefix> <red>找不到玩家「<name>」（不在線上，也沒有同意紀錄）。</red>"
+  # <error>：錯誤內容
+  failed: "<prefix> <red>查詢失敗：<error></red>"
+  state:
+    required: "<red>必須同意</red>"
+    notice: "<yellow>有一般更新</yellow>"
+    up_to_date: "<green>已是最新</green>"
+    unknown: "<gray>不在必要條款中或沒有條款資料</gray>"
+  method:
+    limbo: "limbo 同意"
+    in_game: "遊戲中同意"
+    acknowledged: "知道了"
 
 # 踢出訊息（不會加上 <prefix>）
 kick:
