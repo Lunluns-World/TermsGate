@@ -89,15 +89,24 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 
 ## 條款提示訊息
 
-範例：
+範例（在 limbo 中）：
 
 ```
-[Lunlun's World] 服務條款已更新
-- Minecraft 服務條款 2026.12.01（12/01 起生效）：首次發布 [查看條款] [同意]
-- 全平台通用服務條款 2026.12.15（12/15 起生效）：首次發布 [查看條款] [同意]
+[Lunlun's World] 服務條款已更新，請同意後再進入伺服器
+Minecraft 服務條款已更新（2026.12.15），12/22 起生效
+摘要：新增公共建築規範
+- 新增公共建築規範
+- 修正第 3 條錯字
+…還有 3 項 [查看完整修改紀錄]
+[查看條款] [同意]
+全平台通用服務條款已更新（2026.12.01），12/01 起生效
+摘要：首次發布
+[查看條款] [同意]
+點 [同意] 後按 Enter 送出；不同意請輸入 /terms decline。
 ```
 
-- 生效日寫在每一行，各條款分開同意
+- 最上面是總標題（limbo 中必須同意／遊玩中有新版本生效／一般更新，各用不同文字）；在 limbo 中最後加上 `/terms decline` 的說明
+- 中間每份條款一個區塊：條款標題（版本、生效日）→ 摘要 → 修改紀錄（見「修改紀錄」）→ 按鈕；各條款分開同意
 - `[查看條款]`：`ClickEvent.openUrl`，連到該版本 tag 的條款全文
 - `[同意]`：**`ClickEvent.suggestCommand("/terms accept <document>")`**，只填入聊天欄，玩家要自己按 Enter 送出。**不可用 `runCommand`**
   - 滑鼠懸停顯示說明：「點擊後會填入指令，按下 Enter 即同意此版本的條款」
@@ -111,6 +120,50 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
   - 記錄的是上述暫存的版本，不是當下最新版本
   - 若暫存版本已不是最新（送出前剛好有新版本發布），不記錄，重新顯示最新提示
   - 沒有暫存提示時（例如玩家直接手打指令），先顯示提示，不直接記錄
+
+## 修改紀錄（Release body）
+
+- 讀取 `releases/latest` 時，一併取得 `body` 與 `html_url`，存入本機快取
+- `body` 依條款分段，每段格式：
+
+```
+## Minecraft 服務條款
+<!-- minecraft -->
+- 新增公共建築規範 (a1b2c3d)
+- 修正第 3 條錯字 (e4f5a6b)
+```
+
+- 以 `<!-- {document} -->` 標記找出 `required_documents` 對應的段落；標記下一行起到下一個 `## ` 或結尾為止
+- 段落中只有 `- ` 或 `* ` 開頭的行算一項（子項目也算一項），空行與其他行忽略；Markdown 照原文顯示，不轉換
+  - workflow 實際只會產生 `- 訊息 (編號)` 的單層清單，其他情況只是防呆
+- 每項去掉行尾的 commit 編號後顯示：只去掉符合 `\s\([0-9a-f]{7,40}\)$`（空白＋半形括號內 7–40 個小寫 16 進位字元）的部分
+- 最多顯示 `changelog_max_lines` 項（預設 3，範圍 0–20；超出範圍時套用邊界值並在後台警告；0 代表完全不顯示修改紀錄，也不顯示「…還有 N 項」與連結）
+- 超過時顯示「…還有 N 項」與 `[查看完整修改紀錄]`（`openUrl` 到 `html_url`）
+  - `html_url` 必須以 `https://github.com/{repo}/releases/` 開頭才顯示按鈕，否則只顯示「…還有 N 項」
+- 某份條款在 body 中沒有對應段落（或段落中沒有任何項目）時，只顯示 `summary`，不顯示修改紀錄
+- 只有「提示顯示的版本就是該 tag json 中最大的版本」且「該份條款資料來自最新 Release 的 tag」時才顯示修改紀錄，否則只顯示 `summary`
+  - 例如尚未到 `published_at` 的版本已放進 Release，或該份 json 讀取失敗而沿用舊 tag 的資料
+- body 一律當純文字插入訊息，不經 MiniMessage 解析
+- `/terms` 總覽不顯示修改紀錄
+- 只顯示最新一次 Release 的紀錄；玩家跳過多個版本時，不逐一讀取中間的 Release
+- body 解析失敗不可影響同意流程，失敗時略過修改紀錄
+
+提示訊息範例：
+
+```
+[Lunlun's World] Minecraft 服務條款已更新（2026.12.15），12/22 起生效
+摘要：新增公共建築規範
+- 新增公共建築規範
+- 修正第 3 條錯字
+…還有 3 項 [查看完整修改紀錄]
+[查看條款] [同意]
+```
+
+`config.yml` 新增：
+
+```yaml
+changelog_max_lines: 3
+```
 
 ## 資料庫
 
@@ -142,6 +195,7 @@ check_interval_minutes: 30
 reminder_interval_minutes: 30
 limbo_timeout_minutes: 10
 fail_open: true        # 讀不到資料時是否放行：true 照常遊玩，false 踢出並顯示「暫時無法驗證條款」
+changelog_max_lines: 3 # 提示中每份條款最多顯示幾項修改紀錄（0–20，0 為不顯示）
 database:
   host: "localhost"
   port: 3306

@@ -23,6 +23,10 @@ limbo_timeout_minutes: 10
 #   false：踢出並顯示「暫時無法驗證條款」
 fail_open: true
 
+# 條款提示中，每份條款最多顯示幾項修改紀錄（來自最新 Release 的說明）
+#   範圍 0 到 20；0 代表不顯示修改紀錄
+changelog_max_lines: 3
+
 database:
   host: "localhost"
   port: 3306

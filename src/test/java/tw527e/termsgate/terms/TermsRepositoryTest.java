@@ -34,13 +34,14 @@ class TermsRepositoryTest {
     /** 可控制回應的假來源。 */
     static final class FakeSource implements TermsSource {
         String tag = "v1";
+        String body = "";
         boolean tagFails;
-        CompletableFuture<String> pendingTag;
+        CompletableFuture<ReleaseInfo> pendingTag;
         final Map<String, String> files = new HashMap<>();
         final AtomicInteger tagRequests = new AtomicInteger();
 
         @Override
-        public CompletableFuture<String> latestTag(String repo) {
+        public CompletableFuture<ReleaseInfo> latestRelease(String repo) {
             tagRequests.incrementAndGet();
             if (pendingTag != null) {
                 return pendingTag;
@@ -48,7 +49,8 @@ class TermsRepositoryTest {
             if (tagFails) {
                 return CompletableFuture.failedFuture(new TermsFetchException("無法連線"));
             }
-            return CompletableFuture.completedFuture(tag);
+            return CompletableFuture.completedFuture(new ReleaseInfo(repo, tag, body,
+                    "https://github.com/" + repo + "/releases/tag/" + tag));
         }
 
         @Override
@@ -163,6 +165,35 @@ class TermsRepositoryTest {
     }
 
     @Test
+    void release資訊會存入快取並在tag讀不到時沿用() {
+        source.body = "## Minecraft\n<!-- minecraft -->\n- 修正 (abc1234)";
+        repository.refresh(REPO, DOCS).join();
+        ReleaseInfo release = repository.snapshot().release().orElseThrow();
+        assertEquals("v1", release.tag());
+        assertEquals(source.body, release.body());
+
+        source.tagFails = true;
+        repository.refresh(REPO, DOCS).join();
+        assertEquals(Optional.of(release), repository.snapshot().release());
+
+        TermsRepository restarted = new TermsRepository(source, cache, NOPLogger.NOP_LOGGER);
+        restarted.loadCache(REPO, DOCS);
+        assertEquals(Optional.of(release), restarted.snapshot().release());
+        restarted.loadCache("Someone/Else", DOCS);
+        assertTrue(restarted.snapshot().release().isEmpty());
+    }
+
+    @Test
+    void 舊格式快取仍可讀取但沒有release() throws Exception {
+        Files.writeString(dir.resolve("terms-cache.json"), """
+                {"format": 1, "documents": [{"repo": "%s", "tag": "v0", "document": "general", "json": %s}]}
+                """.formatted(REPO, new com.google.gson.Gson().toJson(json("general", "2026.12.01"))));
+        repository.loadCache(REPO, DOCS);
+        assertEquals(List.of("general"), List.copyOf(repository.snapshot().documents().keySet()));
+        assertTrue(repository.snapshot().release().isEmpty());
+    }
+
+    @Test
     void 讀取進行中不會重複送出請求() {
         source.pendingTag = new CompletableFuture<>();
         CompletableFuture<RefreshResult> first = repository.refresh(REPO, DOCS);
@@ -170,7 +201,7 @@ class TermsRepositoryTest {
         assertSame(first, second);
         assertEquals(1, source.tagRequests.get());
 
-        source.pendingTag.complete("v1");
+        source.pendingTag.complete(new ReleaseInfo(REPO, "v1", "", ""));
         assertEquals("v1", first.join().tag());
         source.pendingTag = null;
         repository.refresh(REPO, DOCS).join();

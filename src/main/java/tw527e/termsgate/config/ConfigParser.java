@@ -23,10 +23,21 @@ public final class ConfigParser {
     private static final Pattern DB_HOST = Pattern.compile("[A-Za-z0-9._-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}]");
     private static final Pattern DB_NAME = Pattern.compile("[A-Za-z0-9_$-]{1,64}");
 
+    /** changelog_max_lines 的範圍；超出時套用邊界值並警告。 */
+    static final int CHANGELOG_MIN = 0;
+    static final int CHANGELOG_MAX = 20;
+
     private ConfigParser() {
     }
 
     public static PluginConfig parse(ConfigurationNode root) throws ConfigException {
+        return parse(root, new ArrayList<>());
+    }
+
+    /**
+     * @param warnings 不影響啟用、但需要在後台提醒的問題會加到這裡
+     */
+    public static PluginConfig parse(ConfigurationNode root, List<String> warnings) throws ConfigException {
         List<String> problems = new ArrayList<>();
 
         String repo = string(root, problems, "github_repo");
@@ -41,6 +52,13 @@ public final class ConfigParser {
         int reminder = positiveInt(root, problems, "reminder_interval_minutes");
         int timeout = positiveInt(root, problems, "limbo_timeout_minutes");
         Boolean failOpen = bool(root, problems, "fail_open");
+        Integer changelog = integer(root, problems, "changelog_max_lines");
+        if (changelog != null && (changelog < CHANGELOG_MIN || changelog > CHANGELOG_MAX)) {
+            int clamped = Math.clamp(changelog, CHANGELOG_MIN, CHANGELOG_MAX);
+            warnings.add("changelog_max_lines 必須介於 " + CHANGELOG_MIN + " 到 " + CHANGELOG_MAX
+                    + "，目前為 " + changelog + "，改用 " + clamped);
+            changelog = clamped;
+        }
 
         String host = string(root, problems, "database", "host");
         if (host != null && !DB_HOST.matcher(host).matches()) {
@@ -60,7 +78,7 @@ public final class ConfigParser {
         if (!problems.isEmpty()) {
             throw new ConfigException(FILE_NAME, problems);
         }
-        return new PluginConfig(repo, documents, limbo, check, reminder, timeout, failOpen,
+        return new PluginConfig(repo, documents, limbo, check, reminder, timeout, failOpen, changelog,
                 new DatabaseConfig(host, port, dbName, user, password));
     }
 

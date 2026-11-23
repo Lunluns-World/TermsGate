@@ -13,13 +13,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 
 /** 條款資料的本機快取（plugin data folder 中的 terms-cache.json）。 */
 public final class TermsCache {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-    private static final int FORMAT = 1;
+    /** 2：新增 release（修改紀錄）。仍可讀取格式 1，只是沒有修改紀錄。 */
+    private static final int FORMAT = 2;
 
     private final Path file;
     private final Logger logger;
@@ -35,7 +37,10 @@ public final class TermsCache {
         for (LoadedDocument doc : snapshot.documents().values()) {
             entries.add(new Entry(doc.repo(), doc.tag(), doc.document().document(), doc.rawJson()));
         }
-        String json = GSON.toJson(new CacheFile(FORMAT, entries));
+        Release release = snapshot.release()
+                .map(r -> new Release(r.repo(), r.tag(), r.body(), r.htmlUrl()))
+                .orElse(null);
+        String json = GSON.toJson(new CacheFile(FORMAT, entries, release));
         try {
             Files.createDirectories(file.getParent());
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -65,7 +70,7 @@ public final class TermsCache {
             logger.warn("條款快取損壞，略過：{}", e.getMessage());
             return TermsSnapshot.EMPTY;
         }
-        if (cache == null || cache.format != FORMAT || cache.documents == null) {
+        if (cache == null || (cache.format != 1 && cache.format != FORMAT) || cache.documents == null) {
             logger.warn("條款快取格式不符，略過");
             return TermsSnapshot.EMPTY;
         }
@@ -88,10 +93,16 @@ public final class TermsCache {
                 ordered.put(document, found.get(document));
             }
         }
-        return new TermsSnapshot(ordered);
+        Optional<ReleaseInfo> release = Optional.ofNullable(cache.release)
+                .filter(r -> repo.equals(r.repo) && r.tag != null)
+                .map(r -> new ReleaseInfo(r.repo, r.tag, r.body, r.htmlUrl));
+        return new TermsSnapshot(ordered, release);
     }
 
-    private record CacheFile(int format, List<Entry> documents) {
+    private record CacheFile(int format, List<Entry> documents, Release release) {
+    }
+
+    private record Release(String repo, String tag, String body, String htmlUrl) {
     }
 
     private record Entry(String repo, String tag, String document, String json) {

@@ -11,6 +11,7 @@ public record PluginConfig(
         int reminderIntervalMinutes,
         int limboTimeoutMinutes,
         boolean failOpen,
+        int changelogMaxLines,
         DatabaseConfig database) {
 
     public PluginConfig {

@@ -53,8 +53,8 @@ public final class TermsRepository {
             return inFlight;
         }
         List<String> docs = List.copyOf(documents);
-        CompletableFuture<RefreshResult> future = source.latestTag(repo)
-                .thenCompose(tag -> fetchAll(repo, tag, docs))
+        CompletableFuture<RefreshResult> future = source.latestRelease(repo)
+                .thenCompose(release -> fetchAll(repo, release, docs))
                 .exceptionally(error -> {
                     String reason = describe(error);
                     logger.warn("無法取得 {} 的最新 release，沿用目前資料：{}", repo, reason);
@@ -66,14 +66,15 @@ public final class TermsRepository {
         return future;
     }
 
-    private CompletableFuture<RefreshResult> fetchAll(String repo, String tag, List<String> docs) {
+    private CompletableFuture<RefreshResult> fetchAll(String repo, ReleaseInfo release, List<String> docs) {
+        String tag = release.tag();
         Map<String, CompletableFuture<Outcome>> pending = new LinkedHashMap<>();
         for (String doc : docs) {
             pending.put(doc, source.document(repo, tag, doc)
                     .handle((body, error) -> outcome(repo, tag, doc, body, error)));
         }
         return CompletableFuture.allOf(pending.values().toArray(CompletableFuture[]::new))
-                .thenApply(ignored -> merge(repo, tag, docs, pending));
+                .thenApply(ignored -> merge(repo, release, docs, pending));
     }
 
     private Outcome outcome(String repo, String tag, String doc, Optional<String> body, Throwable error) {
@@ -90,7 +91,9 @@ public final class TermsRepository {
         }
     }
 
-    private RefreshResult merge(String repo, String tag, List<String> docs, Map<String, CompletableFuture<Outcome>> pending) {
+    private RefreshResult merge(String repo, ReleaseInfo release, List<String> docs,
+                                Map<String, CompletableFuture<Outcome>> pending) {
+        String tag = release.tag();
         TermsSnapshot previous = current;
         Map<String, LoadedDocument> next = new LinkedHashMap<>();
         List<String> updated = new ArrayList<>();
@@ -111,11 +114,10 @@ public final class TermsRepository {
                 logger.warn("條款 {} 讀取失敗，且沒有可沿用的資料：{}", doc, outcome.error);
             }
         }
-        TermsSnapshot snapshot = new TermsSnapshot(next);
+        // Release 資訊一律換成最新的；沿用舊 tag 的條款不會顯示修改紀錄（見 Changelog）
+        TermsSnapshot snapshot = new TermsSnapshot(next, Optional.of(release));
         current = snapshot;
-        if (!updated.isEmpty()) {
-            cache.save(snapshot);
-        }
+        cache.save(snapshot);
         if (failures.isEmpty()) {
             logger.info("已讀取條款 tag {}：{}", tag, updated);
         }
@@ -128,7 +130,7 @@ public final class TermsRepository {
         for (String doc : docs) {
             snapshot.get(doc).filter(d -> d.repo().equals(repo)).ifPresent(d -> kept.put(doc, d));
         }
-        return new TermsSnapshot(kept);
+        return new TermsSnapshot(kept, snapshot.release().filter(r -> r.repo().equals(repo)));
     }
 
     private static List<String> missing(TermsSnapshot snapshot, List<String> docs) {

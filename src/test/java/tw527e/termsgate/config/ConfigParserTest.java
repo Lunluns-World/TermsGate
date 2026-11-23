@@ -19,6 +19,7 @@ class ConfigParserTest {
             reminder_interval_minutes: 30
             limbo_timeout_minutes: 10
             fail_open: true
+            changelog_max_lines: 3
             database:
               host: "localhost"
               port: 3306
@@ -48,6 +49,24 @@ class ConfigParserTest {
                 .replace("check_interval_minutes: 30", "check_interval_minutes: 0")
                 .replace("limbo_timeout_minutes: 10", "limbo_timeout_minutes: \"十\""));
         assertEquals(2, p.size(), p.toString());
+    }
+
+    @Test
+    void changelog_max_lines超出範圍時套用邊界值並警告() throws Exception {
+        List<String> warnings = new java.util.ArrayList<>();
+        assertEquals(20, ConfigParser.parse(yaml(VALID.replace("changelog_max_lines: 3", "changelog_max_lines: 50")),
+                warnings).changelogMaxLines());
+        assertEquals(1, warnings.size(), warnings.toString());
+        warnings.clear();
+        assertEquals(0, ConfigParser.parse(yaml(VALID.replace("changelog_max_lines: 3", "changelog_max_lines: -2")),
+                warnings).changelogMaxLines());
+        assertEquals(1, warnings.size(), warnings.toString());
+        warnings.clear();
+        assertEquals(0, ConfigParser.parse(yaml(VALID.replace("changelog_max_lines: 3", "changelog_max_lines: 0")),
+                warnings).changelogMaxLines());
+        assertTrue(warnings.isEmpty(), warnings.toString());
+        assertTrue(problems(VALID.replace("changelog_max_lines: 3", "changelog_max_lines: \"三\"")).getFirst()
+                .contains("changelog_max_lines"));
     }
 
     @Test

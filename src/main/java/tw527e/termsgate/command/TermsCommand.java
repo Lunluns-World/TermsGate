@@ -119,7 +119,7 @@ public final class TermsCommand {
 
     private void reload(CommandSource source) {
         try {
-            configs.reload();
+            configs.reload().forEach(warning -> logger.warn("設定檔：{}", warning));
             logger.info("已重新讀取設定檔與訊息檔");
             source.sendMessage(configs.messages().get("reload.success"));
         } catch (ConfigException e) {

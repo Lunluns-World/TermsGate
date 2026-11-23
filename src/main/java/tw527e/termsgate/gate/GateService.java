@@ -394,7 +394,8 @@ public final class GateService {
             return false;
         }
         prompts.put(player.getUniqueId(), prompt);
-        player.sendMessage(PromptRenderer.render(messages(), evaluation, inLimbo));
+        player.sendMessage(PromptRenderer.render(messages(), evaluation, inLimbo,
+                repository.snapshot().release(), config().changelogMaxLines()));
         return true;
     }
 

@@ -15,6 +15,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
+import com.google.gson.JsonObject;
+import tw527e.termsgate.terms.ReleaseInfo;
 import tw527e.termsgate.terms.TermsDates;
 import tw527e.termsgate.terms.TermsFetchException;
 import tw527e.termsgate.terms.TermsSource;
@@ -42,7 +44,7 @@ public final class GitHubClient implements TermsSource {
     }
 
     @Override
-    public CompletableFuture<String> latestTag(String repo) {
+    public CompletableFuture<ReleaseInfo> latestRelease(String repo) {
         HttpRequest request = request("https://api.github.com/repos/" + repo + "/releases/latest")
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
@@ -58,11 +60,12 @@ public final class GitHubClient implements TermsSource {
             if (code != 200) {
                 throw new TermsFetchException("GitHub API 回應 HTTP " + code);
             }
-            String tag = tagName(response.body());
+            ReleaseInfo release = parseRelease(repo, response.body());
+            String tag = release.tag();
             if (!TAG.matcher(tag).matches() || tag.contains("..") || tag.startsWith("/") || tag.endsWith("/")) {
                 throw new TermsFetchException("release tag 含有不支援的字元：" + tag);
             }
-            return tag;
+            return release;
         });
     }
 
@@ -102,17 +105,30 @@ public final class GitHubClient implements TermsSource {
                 });
     }
 
-    private static String tagName(String body) {
+    /** 解析 releases/latest 的回應。body 與 html_url 缺少或格式不對時當作空字串，不影響條款讀取。 */
+    static ReleaseInfo parseRelease(String repo, String body) {
         try {
             JsonElement root = JsonParser.parseString(body);
-            JsonElement tag = root.isJsonObject() ? root.getAsJsonObject().get("tag_name") : null;
-            if (tag == null || !tag.isJsonPrimitive() || !tag.getAsJsonPrimitive().isString()) {
+            if (!root.isJsonObject()) {
                 throw new TermsFetchException("GitHub API 回應缺少 tag_name");
             }
-            return tag.getAsString();
+            JsonObject object = root.getAsJsonObject();
+            String tag = stringField(object, "tag_name");
+            if (tag == null) {
+                throw new TermsFetchException("GitHub API 回應缺少 tag_name");
+            }
+            return new ReleaseInfo(repo, tag, stringField(object, "body"), stringField(object, "html_url"));
         } catch (JsonParseException e) {
             throw new TermsFetchException("GitHub API 回應不是有效的 json", e);
         }
+    }
+
+    private static String stringField(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            return null;
+        }
+        return value.getAsString();
     }
 
     private static String rateLimitMessage(HttpResponse<?> response) {

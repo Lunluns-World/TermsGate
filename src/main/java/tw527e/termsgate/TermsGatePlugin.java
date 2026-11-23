@@ -57,7 +57,7 @@ public final class TermsGatePlugin {
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
         try {
-            configs.reload();
+            configs.reload().forEach(warning -> logger.warn("設定檔：{}", warning));
         } catch (ConfigException e) {
             logger.error("設定檔有誤，TermsGate 不會啟用：{}", e.getMessage());
             return;

@@ -24,8 +24,17 @@ prompt:
   header_notice: "<prefix> <yellow>服務條款已更新</yellow>"
   # 遊玩中有新版本生效時的提醒標題（每 reminder_interval_minutes 分鐘一次）
   header_in_game: "<prefix> <yellow>服務條款有新版本已生效，請同意；未同意者下次登入或切換分流時需要先同意</yellow>"
-  # 每份條款一行。<title>、<version>、<effective>（MM/dd）、<summary>、<view> [查看條款]、<action> [同意] 或 [知道了]
-  line: "<gray>- </gray><white><title></white> <yellow><version></yellow><gray>（<effective> 起生效）：<summary></gray> <view> <action>"
+  # 每份條款一個區塊：document_header → summary → 修改紀錄（changelog_item、changelog_more）→ actions
+  # <title> 條款名稱、<version> 版本、<effective> 生效日（MM/dd）
+  document_header: "<white><title></white><yellow>已更新（<version>）</yellow><gray>，<effective> 起生效</gray>"
+  # <summary>：該版本的摘要
+  summary: "<gray>摘要：<summary></gray>"
+  # 修改紀錄的每一項（最多 changelog_max_lines 項）。<item>：項目內容（純文字）
+  changelog_item: "<gray>- <item></gray>"
+  # 超過顯示上限時。<count>：沒有顯示的項目數；後面會接 [查看完整修改紀錄]
+  changelog_more: "<gray>…還有 <count> 項</gray>"
+  # 按鈕列。<view> [查看條款]、<action> [同意] 或 [知道了]
+  actions: "<view> <action>"
   # 在 limbo 中時加在最後
   limbo_footer: "<gray>點 [同意] 後按 Enter 送出；不同意請輸入 <white>/terms decline</white>。</gray>"
 
@@ -36,6 +45,8 @@ buttons:
   accept_hover: "<gray>點擊後會填入指令，按下 Enter 即同意此版本的條款</gray>"
   acknowledge: "<aqua>[知道了]</aqua>"
   acknowledge_hover: "<gray>點擊後會填入指令，按下 Enter 後不再顯示這則通知</gray>"
+  changelog: "<aqua>[查看完整修改紀錄]</aqua>"
+  changelog_hover: "<gray>在瀏覽器開啟這次 Release 的完整修改紀錄</gray>"
 
 accept:
   # <documents>：同意的條款與版本
