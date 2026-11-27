@@ -15,11 +15,11 @@ public interface LimboBridge {
     /** 讓 VLH 不要送走這位玩家；回傳是否成功。 */
     boolean hold(Player player);
 
-    /** 設定 VLH 之後要把玩家送去的伺服器。 */
-    void retarget(UUID player, String server);
+    /** 設定 VLH 之後要把玩家送去的伺服器；回傳是否成功。 */
+    boolean retarget(UUID player, String server);
 
-    /** 放開 hold，由 VLH 依佇列送走玩家。 */
-    void release(UUID player);
+    /** 放開該玩家所有由 TermsGate 持有的 hold，由 VLH 依佇列送走玩家；回傳 VLH 是否正常受理。 */
+    boolean release(UUID player);
 
     /** 玩家離線時清除紀錄。 */
     void forget(UUID player);
@@ -29,8 +29,8 @@ public interface LimboBridge {
     LimboBridge NONE = new LimboBridge() {
         @Override public boolean manages(UUID player) { return false; }
         @Override public boolean hold(Player player) { return false; }
-        @Override public void retarget(UUID player, String server) { }
-        @Override public void release(UUID player) { }
+        @Override public boolean retarget(UUID player, String server) { return false; }
+        @Override public boolean release(UUID player) { return true; }
         @Override public void forget(UUID player) { }
         @Override public void shutdown() { }
     };

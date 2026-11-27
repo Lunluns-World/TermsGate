@@ -165,7 +165,7 @@ public final class GateService {
             }
             return null;
         }
-        String intended = isLimbo(event.getOriginalServer()) ? null : event.getOriginalServer().getServerInfo().getName();
+        String intended = resolveIntendedServer(target.get(), event.getOriginalServer(), config().limboServer());
         return EventTask.resumeWhenComplete(loadVersions(player).thenCompose(loaded -> {
             Evaluation evaluation = evaluate(loaded);
             switch (evaluation.kind()) {
@@ -192,6 +192,19 @@ public final class GateService {
         }));
     }
 
+    /**
+     * 決定玩家原本要前往的伺服器：優先採用目前結果（其他插件可能已改寫目的地），
+     * 若目前結果已是 limbo（例如 VLH 因佇列先改導向 limbo），再退回原始目標。
+     */
+    static String resolveIntendedServer(RegisteredServer target, RegisteredServer original, String limboServer) {
+        String targetName = target.getServerInfo().getName();
+        if (!targetName.equalsIgnoreCase(limboServer)) {
+            return targetName;
+        }
+        String originalName = original.getServerInfo().getName();
+        return originalName.equalsIgnoreCase(limboServer) ? null : originalName;
+    }
+
     private CompletableFuture<Void> routeToLimbo(ServerPreConnectEvent event, Player player,
                                                  RegisteredServer target, String intended) {
         Optional<RegisteredServer> limbo = limbo();
@@ -204,11 +217,13 @@ public final class GateService {
                 logger.error("limbo_server「{}」無法連線，放行未同意條款的 {}", config().limboServer(), player.getUsername());
                 return;
             }
+            boolean alreadyInLimbo = isInLimbo(player);
             LimboSession session = sessions.compute(player.getUniqueId(), (uuid, old) -> {
                 if (old == null || old.released) {
                     return new LimboSession(uuid, intended);
                 }
-                if (intended != null) {
+                // 已在 limbo 且由 VLH 管理時，不讓 VLH 預設目標覆寫原本記住的目的地
+                if (intended != null && (old.destination == null || !alreadyInLimbo || !bridge.manages(uuid))) {
                     old.destination = intended;
                 }
                 return old;
@@ -216,7 +231,7 @@ public final class GateService {
             if (isLimbo(target)) {
                 return;
             }
-            if (isInLimbo(player)) {
+            if (alreadyInLimbo) {
                 // 已經在 limbo（例如 VLH 要送他回去）→ 擋下，留在 limbo 同意
                 event.setResult(ServerPreConnectEvent.ServerResult.denied());
                 if (!bridge.manages(player.getUniqueId())) {
@@ -235,8 +250,14 @@ public final class GateService {
         if (session == null || session.released) {
             return;
         }
-        if (bridge.hold(player) && session.destination != null) {
-            bridge.retarget(player.getUniqueId(), session.destination);
+        if (bridge.hold(player)) {
+            if (session.released || sessions.get(player.getUniqueId()) != session) {
+                bridge.release(player.getUniqueId());
+                return;
+            }
+            if (session.destination != null) {
+                bridge.retarget(player.getUniqueId(), session.destination);
+            }
         }
     }
 
@@ -329,6 +350,10 @@ public final class GateService {
             return;
         }
         if (bridge.hold(player)) {
+            if (session.released || sessions.get(player.getUniqueId()) != session) {
+                bridge.release(player.getUniqueId());
+                return;
+            }
             if (session.destination != null) {
                 bridge.retarget(player.getUniqueId(), session.destination);
             }
@@ -356,17 +381,23 @@ public final class GateService {
 
     /** 同意完所有必要條款 → 送往原本要去的伺服器。 */
     private void release(Player player, LimboSession session) {
-        session.released = true;
-        session.cancelTasks();
+        synchronized (session) {
+            if (session.released) {
+                return;
+            }
+            session.released = true;
+            session.cancelTasks();
+        }
         player.sendMessage(messages().get("accept.released"));
         UUID uuid = player.getUniqueId();
         if (bridge.manages(uuid)) {
-            // 交給 VLH 依佇列送人
+            // 交給 VLH 依佇列送人；若 VLH 未就緒或已不再管理該玩家，改由 TermsGate 自行轉送
             if (session.destination != null) {
                 bridge.retarget(uuid, session.destination);
             }
-            bridge.release(uuid);
-            return;
+            if (bridge.release(uuid) && bridge.manages(uuid)) {
+                return;
+            }
         }
         Optional<RegisteredServer> target = Optional.ofNullable(session.destination).flatMap(proxy::getServer)
                 .or(() -> proxy.getConfiguration().getAttemptConnectionOrder().stream()

@@ -45,6 +45,7 @@ public final class TermsGatePlugin {
     private TermsUpdater updater;
     private Storage storage;
     private GateService gate;
+    private GateListener gateListener;
 
     @Inject
     public TermsGatePlugin(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -56,6 +57,7 @@ public final class TermsGatePlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        cleanup();
         try {
             configs.reload().forEach(warning -> logger.warn("設定檔：{}", warning));
         } catch (ConfigException e) {
@@ -76,7 +78,8 @@ public final class TermsGatePlugin {
 
         gate = new GateService(this, proxy, logger, configs, repository, storage, clock);
         gate.setBridge(VlhBridgeFactory.create(proxy, this, logger, gate::onEnteredVlhLimbo));
-        proxy.getEventManager().register(this, new GateListener(gate));
+        gateListener = new GateListener(gate);
+        proxy.getEventManager().register(this, gateListener);
         gate.scheduleReminders();
 
         new TermsCommand(configs, repository, clock, logger, () -> {
@@ -100,14 +103,30 @@ public final class TermsGatePlugin {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        cleanup();
+    }
+
+    /** 反註冊事件監聽器並關閉排程、hold 與資料庫連線池（重複初始化或停用時皆適用）。 */
+    private void cleanup() {
+        if (gateListener != null) {
+            try {
+                proxy.getEventManager().unregisterListener(this, gateListener);
+            } catch (RuntimeException ignored) {
+                // 熱重載或關閉時若插件已先被反註冊，略過即可
+            }
+            gateListener = null;
+        }
         if (updater != null) {
             updater.stop();
+            updater = null;
         }
         if (gate != null) {
             gate.shutdown();
+            gate = null;
         }
         if (storage != null) {
             storage.close();
+            storage = null;
         }
     }
 }
