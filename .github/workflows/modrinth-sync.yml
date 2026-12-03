@@ -46,21 +46,28 @@ jobs:
           MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, sys, urllib.error, urllib.request
+          token = os.environ["MODRINTH_TOKEN"].strip()
+          project_id = os.environ["MODRINTH_PROJECT_ID"].strip()
           body = open("MODRINTH.md", "r", encoding="utf-8").read()
           payload = json.dumps({"body": body}).encode("utf-8")
           req = urllib.request.Request(
-              f"https://api.modrinth.com/v2/project/{os.environ['MODRINTH_PROJECT_ID']}",
+              f"https://api.modrinth.com/v2/project/{project_id}",
               data=payload,
               method="PATCH",
               headers={
-                  "Authorization": os.environ["MODRINTH_TOKEN"],
+                  "Authorization": token,
                   "Content-Type": "application/json",
                   "User-Agent": "Lunluns-World/TermsGate (github-actions)",
               },
           )
-          with urllib.request.urlopen(req, timeout=30) as resp:
-              print("Modrinth body sync status:", resp.status)
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  print("Modrinth body sync status:", resp.status)
+          except urllib.error.HTTPError as e:
+              detail = e.read().decode("utf-8", errors="replace")
+              print(f"Modrinth API error HTTP {e.code}: {detail}", file=sys.stderr)
+              sys.exit(1)
           PY
 
       - name: Sync assets/logo.png to Modrinth icon
@@ -73,9 +80,11 @@ jobs:
             echo "找不到 assets/logo.png，略過圖示同步"
             exit 0
           fi
-          curl -fsSL -X PATCH \
-            "https://api.modrinth.com/v2/project/${MODRINTH_PROJECT_ID}/icon?ext=png" \
-            -H "Authorization: ${MODRINTH_TOKEN}" \
+          TOKEN="$(printf '%s' "$MODRINTH_TOKEN" | tr -d '\r\n ')"
+          PROJECT_ID="$(printf '%s' "$MODRINTH_PROJECT_ID" | tr -d '\r\n ')"
+          curl -fsS --show-error -X PATCH \
+            "https://api.modrinth.com/v2/project/${PROJECT_ID}/icon?ext=png" \
+            -H "Authorization: ${TOKEN}" \
             -H "User-Agent: Lunluns-World/TermsGate (github-actions)" \
             -H "Content-Type: image/png" \
             --data-binary "@assets/logo.png"
@@ -129,18 +138,23 @@ jobs:
             VERSION_TYPE="beta"
           fi
           DATA=$(python3 - <<'PY'
-          import json, os, urllib.request
-          raw_id = os.environ["MODRINTH_PROJECT_ID"]
+          import json, os, sys, urllib.error, urllib.request
+          token = os.environ["MODRINTH_TOKEN"].strip()
+          raw_id = os.environ["MODRINTH_PROJECT_ID"].strip()
           # 若使用者填入 slug（例如 termsgate），自動查回 8 碼 project_id
           req = urllib.request.Request(
               f"https://api.modrinth.com/v2/project/{raw_id}",
               headers={
-                  "Authorization": os.environ["MODRINTH_TOKEN"],
+                  "Authorization": token,
                   "User-Agent": "Lunluns-World/TermsGate (github-actions)",
               },
           )
-          with urllib.request.urlopen(req, timeout=30) as resp:
-              project_id = json.load(resp)["id"]
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  project_id = json.load(resp)["id"]
+          except urllib.error.HTTPError as e:
+              print(f"Modrinth lookup error HTTP {e.code}: {e.read().decode('utf-8', errors='replace')}", file=sys.stderr)
+              sys.exit(1)
           tag = os.environ["RELEASE_TAG"]
           ver = tag[1:] if tag.startswith("v") else tag
           name = os.environ.get("RELEASE_NAME") or f"TermsGate {ver}"
@@ -170,27 +184,34 @@ jobs:
           }))
           PY
           )
-          curl -fsSL -X POST "https://api.modrinth.com/v2/version" \
-            -H "Authorization: ${MODRINTH_TOKEN}" \
+          TOKEN="$(printf '%s' "$MODRINTH_TOKEN" | tr -d '\r\n ')"
+          curl -fsS --show-error -X POST "https://api.modrinth.com/v2/version" \
+            -H "Authorization: ${TOKEN}" \
             -H "User-Agent: Lunluns-World/TermsGate (github-actions)" \
             -F "data=${DATA}" \
             -F "primary_jar=@${JAR_FILE}"
 
           # 同步最新 MODRINTH.md 專案介紹頁
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, sys, urllib.error, urllib.request
+          token = os.environ["MODRINTH_TOKEN"].strip()
+          project_id = os.environ["MODRINTH_PROJECT_ID"].strip()
           body = open("MODRINTH.md", "r", encoding="utf-8").read()
           payload = json.dumps({"body": body}).encode("utf-8")
           req = urllib.request.Request(
-              f"https://api.modrinth.com/v2/project/{os.environ['MODRINTH_PROJECT_ID']}",
+              f"https://api.modrinth.com/v2/project/{project_id}",
               data=payload,
               method="PATCH",
               headers={
-                  "Authorization": os.environ["MODRINTH_TOKEN"],
+                  "Authorization": token,
                   "Content-Type": "application/json",
                   "User-Agent": "Lunluns-World/TermsGate (github-actions)",
               },
           )
-          with urllib.request.urlopen(req, timeout=30) as resp:
-              print("Modrinth body sync status:", resp.status)
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  print("Modrinth body sync status:", resp.status)
+          except urllib.error.HTTPError as e:
+              print(f"Modrinth body sync error HTTP {e.code}: {e.read().decode('utf-8', errors='replace')}", file=sys.stderr)
+              sys.exit(1)
           PY
