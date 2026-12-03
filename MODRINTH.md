@@ -37,7 +37,7 @@ A **Velocity 4.3.1+** proxy plugin that loads versioned Terms of Service directl
 - **Java**: `25` or newer
 - **Database**: MariaDB `10.6+` / `11+`
 - **Optional**:
-  - A limbo server (e.g. [PicoLimbo](https://modrinth.com/plugin/picolimbo))
+  - A limbo server (e.g. [PicoLimbo](https://github.com/Quozul/PicoLimbo))
   - [velocity-limbo-handler](https://modrinth.com/plugin/velocity-limbo-handler) `2.0.0+` (automatically hooked if installed)
 
 ---
