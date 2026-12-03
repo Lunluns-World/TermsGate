@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
+  <!-- 滿版深石板純色背景（無漸層、無陰影） -->
+  <rect width="64" height="64" fill="#111318"/>
+  <!-- 負空間「條款即大門」：右上切角文件 + 底部拱形門洞 + 上方兩道條文切槽（全部在 64x64 嚴格整數網格上） -->
+  <path fill="#F8FAFC" fill-rule="evenodd" d="
+    M 16 11
+    H 38
+    L 48 21
+    V 53
+    H 39
+    V 39
+    A 7 7 0 0 0 25 39
+    V 53
+    H 16
+    Z
+    M 22 19 H 34 V 23 H 22 Z
+    M 22 26 H 42 V 30 H 22 Z
+  "/>
+  <!-- 右上折頁切角（單一純色翠綠點綴，象徵簽署放行） -->
+  <polygon points="41,11 48,11 48,18" fill="#1BD96A"/>
+</svg>

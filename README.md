@@ -1,6 +1,12 @@
-# TermsGate
+<p align="center">
+  <img src="assets/logo.svg" alt="TermsGate Logo" width="128" height="128" />
+</p>
 
-適用於 **Velocity 4.3.1+** 的服務條款管理插件：從 GitHub Release 讀取版本化條款與修改紀錄、將玩家同意證據寫入 MariaDB，並支援 **Limbo 隔離流程**或**無 Limbo 遊戲內提醒模式**。
+<h1 align="center">TermsGate</h1>
+
+<p align="center">
+  適用於 <strong>Velocity 4.3.1+</strong> 的服務條款管理插件：從 GitHub Release 讀取版本化條款與修改紀錄、將玩家同意證據寫入 MariaDB，並支援 <strong>Limbo 隔離流程</strong>或<strong>無 Limbo 遊戲內提醒模式</strong>。
+</p>
 
 ---
 
@@ -193,10 +199,16 @@ CREATE TABLE IF NOT EXISTS `terms_acceptance` (
 
 ```text
 TermsGate/
+├── .github/workflows/modrinth-sync.yml       # GitHub Release／MODRINTH.md／圖示自動同步至 Modrinth
+├── assets/
+│   ├── logo.svg                              # 專案純向量幾何 Logo（Gate-Page）
+│   └── logo.png                              # Modrinth 512×512 PNG 圖示
 ├── build.gradle.kts                          # Gradle 建置與 ShadowJar（relocate HikariCP、MariaDB Connector/J）
 ├── settings.gradle.kts                       # Gradle 專案名稱設定
+├── LICENSE                                   # MIT 授權條款
 ├── CLAUDE.md                                 # 專案規格與開發約定
-├── README.md                                 # 專案說明文件
+├── MODRINTH.md                               # Modrinth 英文專案介紹頁（自動同步來源）
+├── README.md                                 # 專案完整說明文件（繁體中文）
 ├── src/
 │   ├── main/
 │   │   ├── java/tw527e/termsgate/

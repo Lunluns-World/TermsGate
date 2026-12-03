@@ -37,7 +37,7 @@ class TermsOverviewTest {
                 LocalDate.parse("2026-11-30"));
         String text = PlainTextComponentSerializer.plainText().serialize(c);
         assertEquals("""
-                [Lunlun's World] 目前的服務條款
+                [TermsGate] 目前的服務條款
                 - general：目前無法讀取條款資料
                 - Minecraft 服務條款 2026.12.01（12/01 起生效）：首次發布 [查看條款]""", text);
 

@@ -75,7 +75,7 @@ class PromptRendererTest {
         Component c = PromptRenderer.render(messages, evaluation("v2"), true,
                 Optional.of(new ReleaseInfo(REPO, "v2", BODY, URL)), 3);
         assertEquals("""
-                [Lunlun's World] 服務條款已更新，請同意後再進入伺服器
+                [TermsGate] 服務條款已更新，請同意後再進入伺服器
                 全平台通用服務條款已更新（2026.12.01），12/01 起生效
                 摘要：首次發布
                 [查看條款] [同意]
@@ -95,7 +95,7 @@ class PromptRendererTest {
         Component c = PromptRenderer.render(messages, evaluation("v1"), false,
                 Optional.of(new ReleaseInfo(REPO, "v2", BODY, URL)), 3);
         String text = plain(c);
-        assertTrue(text.startsWith("[Lunlun's World] 服務條款有新版本已生效"), text);
+        assertTrue(text.startsWith("[TermsGate] 服務條款有新版本已生效"), text);
         assertFalse(text.contains("新增公共建築規範\n- "), text);
         assertFalse(text.contains("還有"), text);
         assertFalse(text.contains("/terms decline"), text);
@@ -116,7 +116,7 @@ class PromptRendererTest {
         String withText = plain(PromptRenderer.render(messages, evaluation("v2"), false, false,
                 Optional.of(new ReleaseInfo(REPO, "v2", BODY, URL)), 0, "https://git.example.com",
                 Optional.of(fixed)));
-        assertTrue(withText.startsWith("[Lunlun's World] 服務條款已更新，請閱讀並同意以下條款"), withText);
+        assertTrue(withText.startsWith("[TermsGate] 服務條款已更新，請閱讀並同意以下條款"), withText);
         assertTrue(withText.contains("也可以直接在聊天欄輸入 <red>同意 同意所有條款。"), withText);
         assertFalse(withText.contains("/terms decline"), withText);
 

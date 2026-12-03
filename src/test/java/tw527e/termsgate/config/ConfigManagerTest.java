@@ -142,7 +142,7 @@ class ConfigManagerTest {
         ConfigManager manager = new ConfigManager(dir);
         manager.reload();
         String text = PlainTextComponentSerializer.plainText().serialize(manager.messages().get("terms.overview_header"));
-        assertEquals("[Lunlun's World] 目前的服務條款", text);
+        assertEquals("[TermsGate] 目前的服務條款", text);
     }
 
     @Test

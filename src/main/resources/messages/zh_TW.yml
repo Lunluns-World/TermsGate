@@ -3,7 +3,7 @@
 # 想要多行訊息時，可以寫成清單，每個項目一行。
 messages_version: 2
 
-prefix: "<gold>[Lunlun's World]</gold>"
+prefix: "<gold>[TermsGate]</gold>"
 
 terms:
   # /terms、/rules 的標題

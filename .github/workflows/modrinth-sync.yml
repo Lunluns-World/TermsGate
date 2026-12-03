@@ -1,0 +1,196 @@
+name: Sync & Publish to Modrinth
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "MODRINTH.md"
+      - "assets/logo.png"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      sync_icon:
+        description: "一併同步專案圖示（assets/logo.png）到 Modrinth"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync-readme:
+    name: Sync Description & Icon to Modrinth
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Modrinth credentials
+        id: check
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ] || [ -z "$MODRINTH_PROJECT_ID" ]; then
+            echo "跳過同步：請先在倉庫設定 secrets.MODRINTH_TOKEN 與 vars.MODRINTH_PROJECT_ID"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync MODRINTH.md to Modrinth project body
+        if: steps.check.outputs.ready == 'true'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          body = open("MODRINTH.md", "r", encoding="utf-8").read()
+          payload = json.dumps({"body": body}).encode("utf-8")
+          req = urllib.request.Request(
+              f"https://api.modrinth.com/v2/project/{os.environ['MODRINTH_PROJECT_ID']}",
+              data=payload,
+              method="PATCH",
+              headers={
+                  "Authorization": os.environ["MODRINTH_TOKEN"],
+                  "Content-Type": "application/json",
+                  "User-Agent": "Lunluns-World/TermsGate (github-actions)",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print("Modrinth body sync status:", resp.status)
+          PY
+
+      - name: Sync assets/logo.png to Modrinth icon
+        if: steps.check.outputs.ready == 'true' && (inputs.sync_icon == true || github.event_name == 'push')
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          if [ ! -f "assets/logo.png" ]; then
+            echo "找不到 assets/logo.png，略過圖示同步"
+            exit 0
+          fi
+          curl -fsSL -X PATCH \
+            "https://api.modrinth.com/v2/project/${MODRINTH_PROJECT_ID}/icon?ext=png" \
+            -H "Authorization: ${MODRINTH_TOKEN}" \
+            -H "User-Agent: Lunluns-World/TermsGate (github-actions)" \
+            -H "Content-Type: image/png" \
+            --data-binary "@assets/logo.png"
+          echo "Modrinth icon synced."
+
+  publish-release:
+    name: Build & Publish Release to Modrinth
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Modrinth credentials
+        id: check
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ] || [ -z "$MODRINTH_PROJECT_ID" ]; then
+            echo "跳過發布：請先在倉庫設定 secrets.MODRINTH_TOKEN 與 vars.MODRINTH_PROJECT_ID"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Build & Test shaded JAR
+        if: steps.check.outputs.ready == 'true'
+        run: ./gradlew test assemble --no-daemon
+
+      - name: Upload version & sync MODRINTH.md to Modrinth
+        if: steps.check.outputs.ready == 'true'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_NAME: ${{ github.event.release.name }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          JAR_FILE=$(ls build/libs/TermsGate-*.jar | grep -v -- '-plain\.jar$' | head -n 1)
+          echo "Uploading $JAR_FILE ..."
+          VERSION_NUMBER="${RELEASE_TAG#v}"
+          VERSION_TYPE="release"
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            VERSION_TYPE="beta"
+          fi
+          DATA=$(python3 - <<'PY'
+          import json, os, urllib.request
+          raw_id = os.environ["MODRINTH_PROJECT_ID"]
+          # 若使用者填入 slug（例如 termsgate），自動查回 8 碼 project_id
+          req = urllib.request.Request(
+              f"https://api.modrinth.com/v2/project/{raw_id}",
+              headers={
+                  "Authorization": os.environ["MODRINTH_TOKEN"],
+                  "User-Agent": "Lunluns-World/TermsGate (github-actions)",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              project_id = json.load(resp)["id"]
+          tag = os.environ["RELEASE_TAG"]
+          ver = tag[1:] if tag.startswith("v") else tag
+          name = os.environ.get("RELEASE_NAME") or f"TermsGate {ver}"
+          changelog = os.environ.get("RELEASE_BODY") or f"Release {tag}"
+          vtype = "beta" if os.environ.get("IS_PRERELEASE") == "true" else "release"
+          print(json.dumps({
+              "name": name,
+              "version_number": ver,
+              "changelog": changelog,
+              "dependencies": [
+                  {
+                      "project_id": "xPIxOI5h",
+                      "dependency_type": "optional"
+                  }
+              ],
+              "game_versions": [
+                  "1.19.3", "1.19.4",
+                  "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.6",
+                  "1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8"
+              ],
+              "version_type": vtype,
+              "loaders": ["velocity"],
+              "featured": True,
+              "project_id": project_id,
+              "file_parts": ["primary_jar"],
+              "primary_file": "primary_jar",
+          }))
+          PY
+          )
+          curl -fsSL -X POST "https://api.modrinth.com/v2/version" \
+            -H "Authorization: ${MODRINTH_TOKEN}" \
+            -H "User-Agent: Lunluns-World/TermsGate (github-actions)" \
+            -F "data=${DATA}" \
+            -F "primary_jar=@${JAR_FILE}"
+
+          # 同步最新 MODRINTH.md 專案介紹頁
+          python3 - <<'PY'
+          import json, os, urllib.request
+          body = open("MODRINTH.md", "r", encoding="utf-8").read()
+          payload = json.dumps({"body": body}).encode("utf-8")
+          req = urllib.request.Request(
+              f"https://api.modrinth.com/v2/project/{os.environ['MODRINTH_PROJECT_ID']}",
+              data=payload,
+              method="PATCH",
+              headers={
+                  "Authorization": os.environ["MODRINTH_TOKEN"],
+                  "Content-Type": "application/json",
+                  "User-Agent": "Lunluns-World/TermsGate (github-actions)",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print("Modrinth body sync status:", resp.status)
+          PY
