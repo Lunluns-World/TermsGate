@@ -1,6 +1,7 @@
-# TermsGate 訊息檔（MiniMessage 格式：https://docs.advntr.dev/minimessage/format.html）
+# TermsGate 訊息檔（繁體中文 zh_TW，MiniMessage 格式：https://docs.advntr.dev/minimessage/format.html）
 # 每則訊息都可以使用 <prefix>；各訊息可用的其他佔位符寫在該訊息上方。
 # 想要多行訊息時，可以寫成清單，每個項目一行。
+messages_version: 2
 
 prefix: "<gold>[Lunlun's World]</gold>"
 
@@ -18,12 +19,14 @@ general:
   players_only: "<prefix> <red>這個指令只能由玩家使用。</red>"
 
 prompt:
-  # 有條款必須同意時的標題
+  # 有條款必須同意時的標題（limbo 中）
   header_required: "<prefix> <yellow>服務條款已更新，請同意後再進入伺服器</yellow>"
   # 只有一般更新時的標題
   header_notice: "<prefix> <yellow>服務條款已更新</yellow>"
-  # 遊玩中有新版本生效時的提醒標題（每 reminder_interval_minutes 分鐘一次）
+  # 遊玩中有新版本生效（或無 limbo 模式下必須同意）時的提醒標題
   header_in_game: "<prefix> <yellow>服務條款有新版本已生效，請同意；未同意者下次登入或切換分流時需要先同意</yellow>"
+  # 無 limbo 模式下尚未同意條款時的標題
+  header_no_limbo: "<prefix> <yellow>服務條款已更新，請閱讀並同意以下條款</yellow>"
   # 每份條款一個區塊：document_header → summary → 修改紀錄（changelog_item、changelog_more）→ actions
   # <title> 條款名稱、<version> 版本、<effective> 生效日（MM/dd）
   document_header: "<white><title></white><yellow>已更新（<version>）</yellow><gray>，<effective> 起生效</gray>"
@@ -35,8 +38,30 @@ prompt:
   changelog_more: "<gray>…還有 <count> 項</gray>"
   # 按鈕列。<view> [查看條款]、<action> [同意] 或 [知道了]
   actions: "<view> <action>"
+  # 啟用聊天輸入同意（fixed / random / list）時的提示。<text>：玩家需輸入的文字
+  chat_accept_text: "<gray>也可以直接在聊天欄輸入 <yellow><text></yellow> 同意所有條款。</gray>"
+  # 啟用聊天輸入同意（any）時的提示
+  chat_accept_any: "<gray>也可以直接在聊天欄輸入<yellow>任意文字</yellow>同意所有條款。</gray>"
   # 在 limbo 中時加在最後
   limbo_footer: "<gray>點 [同意] 後按 Enter 送出；不同意請輸入 <white>/terms decline</white>。</gray>"
+
+# 醒目提醒文字（Title / ActionBar / BossBar）
+notifications:
+  title: "<yellow><bold>請同意服務條款</bold></yellow>"
+  # 未啟用聊天輸入同意時的副標題
+  subtitle: "<gray>請開啟聊天欄確認並點選 <green>[同意]</green></gray>"
+  # 啟用聊天輸入同意（fixed / random / list）時的副標題。<text>：需輸入的文字
+  subtitle_chat_text: "<gray>開啟聊天欄輸入 <yellow><text></yellow> 同意所有條款</gray>"
+  # 啟用聊天輸入同意（any）時的副標題
+  subtitle_chat_any: "<gray>開啟聊天欄輸入<yellow>任意文字</yellow>同意所有條款</gray>"
+  # ActionBar 文字
+  action_bar: "<yellow>⚠ 請開啟聊天欄閱讀並同意服務條款（<white>/terms accept</white>）</yellow>"
+  action_bar_chat_text: "<yellow>⚠ 請在聊天欄輸入 <white><text></white> 同意所有服務條款</yellow>"
+  action_bar_chat_any: "<yellow>⚠ 請在聊天欄輸入<white>任意文字</white>同意所有服務條款</yellow>"
+  # BossBar 文字
+  boss_bar: "<yellow>請閱讀並同意服務條款（開啟聊天欄確認）</yellow>"
+  boss_bar_chat_text: "<yellow>請在聊天欄輸入 <white><text></white> 同意所有服務條款</yellow>"
+  boss_bar_chat_any: "<yellow>請在聊天欄輸入<white>任意文字</white>同意所有服務條款</yellow>"
 
 buttons:
   view: "<aqua>[查看條款]</aqua>"
@@ -79,7 +104,7 @@ status:
   header: "<prefix> <yellow><name></yellow><gray>（<uuid>）的同意紀錄</gray>"
   # <title> 條款名稱、<document> 代號、<state> 目前狀態
   document: "<white><title></white> <gray>—</gray> <state>"
-  # <version>、<time>（台北時間）、<method> 同意方式、<name> 當時的玩家名稱
+  # <version>、<time>（依設定時區）、<method> 同意方式、<name> 當時的玩家名稱
   record: "<gray>  · <version>　<time>　<method>　<name></gray>"
   no_records: "<gray>  · 沒有紀錄</gray>"
   # <name>：查詢的文字

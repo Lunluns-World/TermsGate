@@ -129,6 +129,9 @@ class ChangelogTest {
         assertTrue(c.fullUrl().isEmpty());
         assertFalse(Changelog.isReleaseUrl("https://github.com/" + REPO + "/releases/tag/v 2", REPO));
         assertFalse(Changelog.isReleaseUrl("https://github.com/" + REPO + "-fork/releases/tag/v2", REPO));
+        assertFalse(Changelog.isReleaseUrl("https://github.com/" + REPO + "/releases/../../other/repo", REPO));
+        assertFalse(Changelog.isReleaseUrl("https://github.com/" + REPO + "/releases/%2e%2e/issues", REPO));
+        assertFalse(Changelog.isReleaseUrl("https://github.com/" + REPO + "/releases/tag/v2?x=1", REPO));
         assertTrue(Changelog.isReleaseUrl(URL, REPO));
     }
 }

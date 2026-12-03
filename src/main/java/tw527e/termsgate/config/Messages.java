@@ -11,7 +11,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.spongepowered.configurate.ConfigurationNode;
 
 /**
- * messages.yml 的內容。所有玩家看得到的文字都從這裡取得。
+ * 訊息檔（messages/&lt;language&gt;.yml）的內容。所有玩家看得到的文字都從這裡取得。
  * 每則訊息都可以使用 {@code <prefix>}，其餘佔位符由呼叫端提供。
  */
 public final class Messages {
@@ -28,9 +28,15 @@ public final class Messages {
     }
 
     static Messages parse(ConfigurationNode root) throws ConfigException {
-        Map<String, String> flat = new LinkedHashMap<>();
+        if (!root.isMap()) {
+            throw new ConfigException(FILE_NAME, List.of("訊息檔根節點必須是鍵值對（YAML map）"));
+        }
         List<String> problems = new ArrayList<>();
+        ConfigParser.validateVersionNode(root, problems, YamlFiles.MESSAGES_VERSION_KEY, YamlFiles.CURRENT_MESSAGES_VERSION);
+
+        Map<String, String> flat = new LinkedHashMap<>();
         flatten(root, "", flat, problems);
+        flat.remove(YamlFiles.MESSAGES_VERSION_KEY);
         if (!problems.isEmpty()) {
             throw new ConfigException(FILE_NAME, problems);
         }
@@ -45,11 +51,24 @@ public final class Messages {
             // 多行訊息可以寫成清單，以換行連接
             List<String> lines = new ArrayList<>();
             for (ConfigurationNode child : node.childrenList()) {
-                lines.add(child.getString(""));
+                Object raw = child.raw();
+                if (!(raw instanceof String text)) {
+                    problems.add(prefix + " 清單內只能包含文字");
+                    continue;
+                }
+                lines.add(text);
             }
             out.put(prefix, String.join("\n", lines));
         } else if (!node.isNull()) {
-            out.put(prefix, node.getString(""));
+            if (YamlFiles.MESSAGES_VERSION_KEY.equals(prefix)) {
+                return;
+            }
+            Object value = node.raw();
+            if (!(value instanceof String)) {
+                problems.add(prefix + " 必須是文字或文字清單");
+                return;
+            }
+            out.put(prefix, (String) value);
         }
     }
 

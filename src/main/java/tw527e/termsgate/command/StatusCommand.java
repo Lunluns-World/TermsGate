@@ -59,8 +59,8 @@ final class StatusCommand {
             return store.history(uuid).thenAccept(history -> {
                 var config = configs.config();
                 StatusReport report = StatusReport.build(uuid, fallback, history, repository.snapshot(),
-                        config.requiredDocuments(), TermsDates.today(clock));
-                source.sendMessage(StatusRenderer.render(configs.messages(), report));
+                        config.requiredDocuments(), TermsDates.today(clock, config.timezone()));
+                source.sendMessage(StatusRenderer.render(configs.messages(), report, config.timezone()));
             });
         }).exceptionally(error -> {
             fail(source, error);

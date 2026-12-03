@@ -38,15 +38,25 @@ final class TermsUpdater {
         }
         scheduledInterval = interval;
         task = proxy.getScheduler()
-                .buildTask(plugin, this::refreshNow)
+                .buildTask(plugin, () -> refresh(false))
                 .delay(interval, TimeUnit.MINUTES)
                 .repeat(interval, TimeUnit.MINUTES)
                 .schedule();
     }
 
-    CompletableFuture<RefreshResult> refreshNow() {
+    /** 開服初始讀取（首次成功時輸出後台紀錄）。 */
+    CompletableFuture<RefreshResult> refreshInitial() {
+        return refresh(false);
+    }
+
+    /** 手動重新讀取（例如 /terms reload，一律輸出後台紀錄）。 */
+    CompletableFuture<RefreshResult> refreshManual() {
+        return refresh(true);
+    }
+
+    private CompletableFuture<RefreshResult> refresh(boolean manual) {
         PluginConfig config = configs.config();
-        return repository.refresh(config.githubRepo(), config.requiredDocuments());
+        return repository.refresh(config.githubRepo(), config.requiredDocuments(), manual, config.github());
     }
 
     synchronized void stop() {

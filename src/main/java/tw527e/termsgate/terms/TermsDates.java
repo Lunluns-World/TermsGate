@@ -4,7 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
-/** 所有日期判斷一律使用 Asia/Taipei。 */
+/** 日期判斷工具，預設使用 Asia/Taipei，可依設定檔切換時區。 */
 public final class TermsDates {
 
     public static final ZoneId ZONE = ZoneId.of("Asia/Taipei");
@@ -13,6 +13,10 @@ public final class TermsDates {
     }
 
     public static LocalDate today(Clock clock) {
-        return LocalDate.now(clock.withZone(ZONE));
+        return today(clock, ZONE);
+    }
+
+    public static LocalDate today(Clock clock, ZoneId zone) {
+        return LocalDate.now(clock.withZone(zone == null ? ZONE : zone));
     }
 }

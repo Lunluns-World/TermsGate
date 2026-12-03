@@ -6,7 +6,7 @@ import java.util.Optional;
 
 /**
  * /terms accept 與 /terms acknowledge 的暫存比對。記錄的是提示當時顯示的版本；
- * 若顯示的版本已不是最新（送出前剛好有新版本），不記錄，改為重新顯示提示。
+ * 若提示識別碼不符（例如點到舊按鈕或舊聊天挑戰）或顯示的版本已不是最新，不記錄，改為重新顯示提示。
  */
 public final class PromptCheck {
 
@@ -21,7 +21,7 @@ public final class PromptCheck {
     public record NotInPrompt(String document) implements Result {
     }
 
-    /** 提示已過期 → 重新顯示最新提示，不記錄。 */
+    /** 提示已過期（或點到舊版提示的按鈕／舊聊天挑戰）→ 重新顯示最新提示，不記錄。 */
     public record Stale() implements Result {
     }
 
@@ -33,11 +33,19 @@ public final class PromptCheck {
     }
 
     /**
-     * @param document 指定的條款；空表示同意提示中的所有條款（機器人使用）
+     * @param document 指定的條款；空表示同意提示中的所有條款（機器人或聊天輸入使用）
      */
     public static Result accept(Optional<Prompt> prompt, Optional<String> document, Evaluation current) {
+        return accept(prompt, document, Optional.empty(), current);
+    }
+
+    public static Result accept(Optional<Prompt> prompt, Optional<String> document,
+                                Optional<String> expectedPromptId, Evaluation current) {
         if (prompt.isEmpty() || prompt.get().isEmpty()) {
             return new NoPrompt();
+        }
+        if (expectedPromptId.isPresent() && !prompt.get().id().equals(expectedPromptId.get())) {
+            return new Stale();
         }
         List<Prompt.Line> lines = new ArrayList<>();
         if (document.isPresent()) {
@@ -59,8 +67,16 @@ public final class PromptCheck {
 
     /** 「知道了」只能用在不需同意的一般更新。 */
     public static Result acknowledge(Optional<Prompt> prompt, String document, Evaluation current) {
+        return acknowledge(prompt, document, Optional.empty(), current);
+    }
+
+    public static Result acknowledge(Optional<Prompt> prompt, String document,
+                                     Optional<String> expectedPromptId, Evaluation current) {
         if (prompt.isEmpty() || prompt.get().isEmpty()) {
             return new NoPrompt();
+        }
+        if (expectedPromptId.isPresent() && !prompt.get().id().equals(expectedPromptId.get())) {
+            return new Stale();
         }
         Optional<Prompt.Line> line = prompt.get().line(document);
         if (line.isEmpty() || line.get().consent()) {
@@ -79,8 +95,11 @@ public final class PromptCheck {
 
     private static boolean isCurrent(Prompt.Line line, Evaluation current) {
         return current.document(line.document())
-                .flatMap(DocumentState::latest)
-                .map(latest -> latest.version().equals(line.version()))
+                .map(state -> state.latest()
+                        .map(latest -> latest.version().equals(line.version())
+                                && (line.revision().isEmpty()
+                                        || state.loaded().revisionKey(latest).equals(line.revision())))
+                        .orElse(false))
                 .orElse(false);
     }
 }

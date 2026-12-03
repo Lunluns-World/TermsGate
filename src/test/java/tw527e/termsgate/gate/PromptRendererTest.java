@@ -109,6 +109,25 @@ class PromptRendererTest {
         assertFalse(text.contains("還有"), text);
     }
 
+    @Test
+    void 聊天同意提示會以純文字插入並支援無limbo標題() {
+        ChatChallenge fixed = new ChatChallenge(
+                tw527e.termsgate.config.ChatAcceptConfig.Mode.FIXED, Optional.of("<red>同意"), true);
+        String withText = plain(PromptRenderer.render(messages, evaluation("v2"), false, false,
+                Optional.of(new ReleaseInfo(REPO, "v2", BODY, URL)), 0, "https://git.example.com",
+                Optional.of(fixed)));
+        assertTrue(withText.startsWith("[Lunlun's World] 服務條款已更新，請閱讀並同意以下條款"), withText);
+        assertTrue(withText.contains("也可以直接在聊天欄輸入 <red>同意 同意所有條款。"), withText);
+        assertFalse(withText.contains("/terms decline"), withText);
+
+        ChatChallenge any = new ChatChallenge(
+                tw527e.termsgate.config.ChatAcceptConfig.Mode.ANY, Optional.empty(), false);
+        String withAny = plain(PromptRenderer.render(messages, evaluation("v2"), true, true,
+                Optional.empty(), 0, "https://github.com", Optional.of(any)));
+        assertTrue(withAny.contains("任意文字"), withAny);
+        assertTrue(withAny.contains("/terms decline"), withAny);
+    }
+
     private static boolean containsOpenUrl(Component c, String url) {
         ClickEvent click = c.clickEvent();
         if (click != null && click.action() == ClickEvent.Action.OPEN_URL && click.payload().toString().contains(url)) {

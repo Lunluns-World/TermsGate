@@ -7,6 +7,8 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import tw527e.termsgate.command.TermsOverview;
+import tw527e.termsgate.config.ChatAcceptConfig;
+import tw527e.termsgate.config.GitHubConfig;
 import tw527e.termsgate.config.Messages;
 import tw527e.termsgate.terms.Changelog;
 import tw527e.termsgate.terms.ReleaseInfo;
@@ -21,17 +23,31 @@ public final class PromptRenderer {
     }
 
     /**
-     * 總標題 → 每份條款一個區塊（標題、摘要、修改紀錄、按鈕）→（limbo 中）結尾說明。
-     *
-     * @param inLimbo 在 limbo 中時加上說明如何離開的結尾
-     * @param release 最新 Release，用來顯示修改紀錄
-     * @param changelogMaxLines 每份條款最多顯示幾項修改紀錄
+     * 總標題 → 每份條款一個區塊（標題、摘要、修改紀錄、按鈕）→（選填）聊天同意提示 →（limbo 中）結尾說明。
      */
     public static Component render(Messages messages, Evaluation evaluation, boolean inLimbo,
                                    Optional<ReleaseInfo> release, int changelogMaxLines) {
-        Component result = messages.get(header(evaluation, inLimbo));
+        return render(messages, evaluation, inLimbo, true, release, changelogMaxLines,
+                GitHubConfig.DEFAULT_WEB_BASE_URL, Optional.empty(), Optional.empty());
+    }
+
+    public static Component render(Messages messages, Evaluation evaluation, boolean inLimbo, boolean hasLimbo,
+                                   Optional<ReleaseInfo> release, int changelogMaxLines, String webBaseUrl,
+                                   Optional<ChatChallenge> chatChallenge) {
+        return render(messages, evaluation, inLimbo, hasLimbo, release, changelogMaxLines,
+                webBaseUrl, chatChallenge, Optional.empty());
+    }
+
+    public static Component render(Messages messages, Evaluation evaluation, boolean inLimbo, boolean hasLimbo,
+                                   Optional<ReleaseInfo> release, int changelogMaxLines, String webBaseUrl,
+                                   Optional<ChatChallenge> chatChallenge, Optional<String> promptId) {
+        Component result = messages.get(header(evaluation, inLimbo, hasLimbo));
         for (DocumentState state : evaluation.promptDocuments()) {
-            result = result.append(Component.newline()).append(block(messages, state, release, changelogMaxLines));
+            result = result.append(Component.newline())
+                    .append(block(messages, state, release, changelogMaxLines, webBaseUrl, promptId));
+        }
+        if (chatChallenge.isPresent()) {
+            result = result.append(Component.newline()).append(chatHint(messages, chatChallenge.get()));
         }
         if (inLimbo) {
             result = result.append(Component.newline()).append(messages.get("prompt.limbo_footer"));
@@ -39,16 +55,31 @@ public final class PromptRenderer {
         return result;
     }
 
-    /** 一般更新、在 limbo 中必須同意、遊玩中有新版本生效，各用不同的標題。 */
+    /** 一般更新、在 limbo 中必須同意、無 limbo 模式必須同意、遊玩中有新版本生效，各用不同的標題。 */
     static String header(Evaluation evaluation, boolean inLimbo) {
+        return header(evaluation, inLimbo, true);
+    }
+
+    static String header(Evaluation evaluation, boolean inLimbo, boolean hasLimbo) {
         if (!evaluation.hasRequired()) {
             return "prompt.header_notice";
         }
-        return inLimbo ? "prompt.header_required" : "prompt.header_in_game";
+        if (inLimbo) {
+            return "prompt.header_required";
+        }
+        return hasLimbo ? "prompt.header_in_game" : "prompt.header_no_limbo";
+    }
+
+    private static Component chatHint(Messages messages, ChatChallenge challenge) {
+        if (challenge.mode() == ChatAcceptConfig.Mode.ANY) {
+            return messages.get("prompt.chat_accept_any");
+        }
+        return messages.get("prompt.chat_accept_text",
+                Placeholder.unparsed("text", challenge.expectedText().orElse("")));
     }
 
     private static Component block(Messages messages, DocumentState state, Optional<ReleaseInfo> release,
-                                   int changelogMaxLines) {
+                                   int changelogMaxLines, String webBaseUrl, Optional<String> promptId) {
         TermsVersion v = state.latest().orElseThrow();
         Component block = messages.get("prompt.document_header",
                 Placeholder.unparsed("title", state.loaded().document().title()),
@@ -57,17 +88,19 @@ public final class PromptRenderer {
         block = block.append(Component.newline())
                 .append(messages.get("prompt.summary", Placeholder.unparsed("summary", v.summary())));
 
-        Optional<Changelog> changelog = Changelog.forDocument(release, state.loaded(), v, changelogMaxLines);
+        Optional<Changelog> changelog = Changelog.forDocument(release, state.loaded(), v, changelogMaxLines, webBaseUrl);
         if (changelog.isPresent()) {
             block = block.append(changelog(messages, changelog.get()));
         }
 
+        String tokenSuffix = promptId.map(id -> " " + id).orElse("");
         Component action = state.consent()
-                ? button(messages, "buttons.accept", "buttons.accept_hover", "/terms accept " + state.document())
+                ? button(messages, "buttons.accept", "buttons.accept_hover",
+                        "/terms accept " + state.document() + tokenSuffix)
                 : button(messages, "buttons.acknowledge", "buttons.acknowledge_hover",
-                        "/terms acknowledge " + state.document());
+                        "/terms acknowledge " + state.document() + tokenSuffix);
         return block.append(Component.newline()).append(messages.get("prompt.actions",
-                Placeholder.component("view", TermsOverview.viewButton(messages, state.loaded().fullTextUrl())),
+                Placeholder.component("view", TermsOverview.viewButton(messages, state.loaded().fullTextUrl(webBaseUrl, v))),
                 Placeholder.component("action", action)));
     }
 

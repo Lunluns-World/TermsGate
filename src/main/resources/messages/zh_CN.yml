@@ -1,0 +1,101 @@
+# TermsGate 消息文件（简体中文 zh_CN，MiniMessage 格式：https://docs.advntr.dev/minimessage/format.html）
+# 每条消息都可以使用 <prefix>；其他占位符说明与默认语言一致。
+messages_version: 2
+
+prefix: "<gold>[TermsGate]</gold>"
+
+terms:
+  overview_header: "<prefix> <yellow>当前的服务条款</yellow>"
+  overview_line: "<gray>- </gray><white><title></white> <yellow><version></yellow><gray>（<effective> 起生效）：<summary></gray> <view>"
+  overview_unavailable: "<gray>- <document>：当前无法读取条款数据</gray>"
+  overview_unpublished: "<gray>- <title>：尚未公告任何版本</gray>"
+
+general:
+  players_only: "<prefix> <red>该命令仅限玩家使用。</red>"
+
+prompt:
+  header_required: "<prefix> <yellow>服务条款已更新，请同意后再进入服务器</yellow>"
+  header_notice: "<prefix> <yellow>服务条款已更新</yellow>"
+  header_in_game: "<prefix> <yellow>服务条款有新版本已生效，请同意；未同意者下次登录或切换子服时需要先同意</yellow>"
+  header_no_limbo: "<prefix> <yellow>服务条款已更新，请阅读并同意以下条款</yellow>"
+  document_header: "<white><title></white><yellow>已更新（<version>）</yellow><gray>，<effective> 起生效</gray>"
+  summary: "<gray>摘要：<summary></gray>"
+  changelog_item: "<gray>- <item></gray>"
+  changelog_more: "<gray>…还有 <count> 项</gray>"
+  actions: "<view> <action>"
+  chat_accept_text: "<gray>也可以直接在聊天栏输入 <yellow><text></yellow> 同意所有条款。</gray>"
+  chat_accept_any: "<gray>也可以直接在聊天栏输入<yellow>任意文字</yellow>同意所有条款。</gray>"
+  limbo_footer: "<gray>点击 [同意] 后按 Enter 发送；不同意请输入 <white>/terms decline</white>。</gray>"
+
+notifications:
+  title: "<yellow><bold>请同意服务条款</bold></yellow>"
+  subtitle: "<gray>请打开聊天栏确认并点击 <green>[同意]</green></gray>"
+  subtitle_chat_text: "<gray>打开聊天栏输入 <yellow><text></yellow> 同意所有条款</gray>"
+  subtitle_chat_any: "<gray>打开聊天栏输入<yellow>任意文字</yellow>同意所有条款</gray>"
+  action_bar: "<yellow>⚠ 请打开聊天栏阅读并同意服务条款（<white>/terms accept</white>）</yellow>"
+  action_bar_chat_text: "<yellow>⚠ 请在聊天栏输入 <white><text></white> 同意所有服务条款</yellow>"
+  action_bar_chat_any: "<yellow>⚠ 请在聊天栏输入<white>任意文字</white>同意所有服务条款</yellow>"
+  boss_bar: "<yellow>请阅读并同意服务条款（打开聊天栏确认）</yellow>"
+  boss_bar_chat_text: "<yellow>请在聊天栏输入 <white><text></white> 同意所有服务条款</yellow>"
+  boss_bar_chat_any: "<yellow>请在聊天栏输入<white>任意文字</white>同意所有服务条款</yellow>"
+
+buttons:
+  view: "<aqua>[查看条款]</aqua>"
+  view_hover: "<gray>在浏览器中打开条款全文</gray>"
+  accept: "<green>[同意]</green>"
+  accept_hover: "<gray>点击后将填入命令，按下 Enter 即同意此版本条款</gray>"
+  acknowledge: "<aqua>[知道了]</aqua>"
+  acknowledge_hover: "<gray>点击后将填入命令，按下 Enter 后不再显示此通知</gray>"
+  changelog: "<aqua>[查看完整修改记录]</aqua>"
+  changelog_hover: "<gray>在浏览器中打开本次 Release 的完整修改记录</gray>"
+
+accept:
+  success: "<prefix> <green>已同意：<documents></green>"
+  released: "<prefix> <green>已同意所有必要条款，正在送你前往服务器…</green>"
+  stale: "<prefix> <yellow>条款刚刚更新了，请重新确认以下内容。</yellow>"
+  not_in_prompt: "<prefix> <gray>当前没有需要处理的条款“<document>”。</gray>"
+  nothing: "<prefix> <gray>当前没有需要同意的条款。</gray>"
+  write_failed: "<prefix> <yellow>同意记录写入失败。本次仍允许你进入，但下次登录时可能需要再次同意。</yellow>"
+
+acknowledge:
+  success: "<prefix> <gray>已记录，<documents> 的通知之后不再显示。</gray>"
+
+decline:
+  in_game: "<prefix> <gray>你可以继续游玩，但下次登录或切换子服时需要同意条款。</gray>"
+
+switch:
+  need_accept: "<prefix> <yellow>请先同意条款才能前往其他服务器。</yellow>"
+  unverifiable: "<prefix> <red>暂时无法验证条款，请稍后再试。</red>"
+
+release:
+  failed: "<prefix> <red>无法连接到 <server>，请稍后再试。</red>"
+  no_target: "<prefix> <red>找不到可前往的服务器，请稍后再试。</red>"
+
+status:
+  header: "<prefix> <yellow><name></yellow><gray>（<uuid>）的同意记录</gray>"
+  document: "<white><title></white> <gray>—</gray> <state>"
+  record: "<gray>  · <version>　<time>　<method>　<name></gray>"
+  no_records: "<gray>  · 没有记录</gray>"
+  not_found: "<prefix> <red>找不到玩家“<name>”（不在线，也没有同意记录）。</red>"
+  failed: "<prefix> <red>查询失败：<error></red>"
+  state:
+    required: "<red>必须同意</red>"
+    notice: "<yellow>有一般更新</yellow>"
+    up_to_date: "<green>已是最新</green>"
+    unknown: "<gray>不在必要条款中或没有条款数据</gray>"
+  method:
+    limbo: "limbo 同意"
+    in_game: "游戏中同意"
+    acknowledged: "知道了"
+
+kick:
+  declined: "<red>需同意条款才能游玩</red>"
+  timeout: "<red>你在 <minutes> 分钟内未回应服务条款，已断开连接。</red>\n<gray>下次登录时会再次显示。</gray>"
+  unverifiable: "<red>暂时无法验证条款，请稍后再试。</red>"
+
+reload:
+  success: "<prefix> <green>已重新读取配置文件与消息文件，正在读取 GitHub…</green>"
+  failed: "<prefix> <red>配置文件有误，已沿用原配置：<error></red> <gray>正在读取 GitHub…</gray>"
+  github_success: "<prefix> <green>已读取条款（tag <tag>）。</green>"
+  github_partial: "<prefix> <yellow>部分条款读取失败，已沿用旧数据：<failures></yellow>"
+  github_failed: "<prefix> <red>无法读取 GitHub，已沿用当前数据：<error></red>"

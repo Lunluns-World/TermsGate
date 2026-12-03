@@ -1,9 +1,12 @@
 package tw527e.termsgate.terms;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import tw527e.termsgate.config.GitHubConfig;
+import tw527e.termsgate.github.GitHubClient;
 
 /**
  * 提示中某份條款要顯示的修改紀錄（來自最新 Release 的 body）。不依賴 Velocity。
@@ -16,6 +19,8 @@ public record Changelog(List<String> shown, int remaining, Optional<String> full
 
     /** 行尾的 commit 編號：空白＋半形括號內 7–40 個小寫 16 進位字元。 */
     private static final Pattern COMMIT = Pattern.compile("\\s\\([0-9a-f]{7,40}\\)$");
+    private static final int MAX_BODY_CHARS = 128 * 1024;
+    private static final int MAX_ITEM_CHARS = 300;
 
     public Changelog {
         shown = List.copyOf(shown);
@@ -32,6 +37,12 @@ public record Changelog(List<String> shown, int remaining, Optional<String> full
      */
     public static Optional<Changelog> forDocument(Optional<ReleaseInfo> release, LoadedDocument loaded,
                                                   TermsVersion shownVersion, int maxLines) {
+        return forDocument(release, loaded, shownVersion, maxLines,
+                tw527e.termsgate.config.GitHubConfig.DEFAULT_WEB_BASE_URL);
+    }
+
+    public static Optional<Changelog> forDocument(Optional<ReleaseInfo> release, LoadedDocument loaded,
+                                                  TermsVersion shownVersion, int maxLines, String webBaseUrl) {
         try {
             if (maxLines <= 0 || release.isEmpty()) {
                 return Optional.empty();
@@ -50,7 +61,7 @@ public record Changelog(List<String> shown, int remaining, Optional<String> full
             }
             int shown = Math.min(maxLines, items.size());
             int remaining = items.size() - shown;
-            Optional<String> url = remaining > 0 && isReleaseUrl(info.htmlUrl(), info.repo())
+            Optional<String> url = remaining > 0 && isReleaseUrl(info.htmlUrl(), info.repo(), webBaseUrl)
                     ? Optional.of(info.htmlUrl()) : Optional.empty();
             return Optional.of(new Changelog(items.subList(0, shown), remaining, url));
         } catch (RuntimeException e) {
@@ -67,8 +78,9 @@ public record Changelog(List<String> shown, int remaining, Optional<String> full
         if (body == null || body.isEmpty()) {
             return List.of();
         }
+        String bounded = body.length() > MAX_BODY_CHARS ? body.substring(0, MAX_BODY_CHARS) : body;
         Pattern marker = Pattern.compile("<!--\\s*" + Pattern.quote(document) + "\\s*-->");
-        String[] lines = body.split("\\r?\\n", -1);
+        String[] lines = bounded.split("\\r?\\n", -1);
         int start = -1;
         for (int i = 0; i < lines.length; i++) {
             if (marker.matcher(lines[i].strip()).matches()) {
@@ -90,6 +102,9 @@ public record Changelog(List<String> shown, int remaining, Optional<String> full
             }
             String text = COMMIT.matcher(line.substring(2).strip()).replaceFirst("").strip();
             if (!text.isEmpty()) {
+                if (text.length() > MAX_ITEM_CHARS) {
+                    text = text.substring(0, MAX_ITEM_CHARS) + "…";
+                }
                 items.add(text);
             }
         }
@@ -98,9 +113,44 @@ public record Changelog(List<String> shown, int remaining, Optional<String> full
 
     /** 只接受該倉庫的 Release 頁面，且不含空白或控制字元。 */
     static boolean isReleaseUrl(String url, String repo) {
-        if (url == null || !url.startsWith("https://github.com/" + repo + "/releases/")) {
+        return isReleaseUrl(url, repo, GitHubConfig.DEFAULT_WEB_BASE_URL);
+    }
+
+    /** 只接受該倉庫在指定 GitHub 基底網址下的 Release 頁面，驗證來源與正規化路徑區段。 */
+    static boolean isReleaseUrl(String url, String repo, String webBaseUrl) {
+        String base = (webBaseUrl == null || webBaseUrl.isBlank())
+                ? GitHubConfig.DEFAULT_WEB_BASE_URL
+                : webBaseUrl.replaceAll("/+$", "");
+        if (url == null || url.chars().anyMatch(c -> c <= ' ' || c == 0x7f)) {
             return false;
         }
-        return url.chars().noneMatch(c -> c <= ' ' || c == 0x7f);
+        try {
+            URI baseUri = URI.create(base);
+            URI targetUri = URI.create(url);
+            if (!"https".equalsIgnoreCase(targetUri.getScheme())
+                    || !GitHubClient.sameOrigin(baseUri, targetUri)
+                    || targetUri.getRawUserInfo() != null
+                    || targetUri.getRawQuery() != null
+                    || targetUri.getRawFragment() != null) {
+                return false;
+            }
+            String rawPath = targetUri.getRawPath();
+            if (rawPath == null || rawPath.contains("%2e") || rawPath.contains("%2E") || rawPath.contains("%2f") || rawPath.contains("%2F")) {
+                return false;
+            }
+            String basePath = baseUri.getRawPath() == null ? "" : baseUri.getRawPath().replaceAll("/+$", "");
+            String expectedPrefix = basePath + "/" + repo + "/releases/";
+            if (!rawPath.startsWith(expectedPrefix)) {
+                return false;
+            }
+            for (String segment : rawPath.split("/")) {
+                if (".".equals(segment) || "..".equals(segment)) {
+                    return false;
+                }
+            }
+            return targetUri.normalize().getRawPath().startsWith(expectedPrefix);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }

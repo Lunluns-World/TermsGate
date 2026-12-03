@@ -24,9 +24,22 @@ public final class ConfigManager {
      */
     public synchronized List<String> reload() throws ConfigException {
         List<String> warnings = new ArrayList<>();
-        PluginConfig config = ConfigParser.parse(
-                YamlFiles.loadWithDefaults(dataDirectory, ConfigParser.FILE_NAME), warnings);
-        Messages messages = Messages.parse(YamlFiles.loadWithDefaults(dataDirectory, Messages.FILE_NAME));
+        YamlFiles.LoadedFile configFile = YamlFiles.loadConfig(dataDirectory, warnings);
+        PluginConfig config = ConfigParser.parse(configFile.node(), warnings);
+        YamlFiles.LoadedFile messagesFile = YamlFiles.loadMessages(dataDirectory, config.language(), warnings);
+        Messages messages = Messages.parse(messagesFile.node());
+        // 兩個檔案都通過驗證後才寫回遷移結果；若語系檔寫入失敗則回復 config.yml 避免磁碟半遷移
+        configFile.commit().apply();
+        try {
+            messagesFile.commit().apply();
+        } catch (ConfigException e) {
+            try {
+                configFile.rollback().undo();
+            } catch (ConfigException rollbackErr) {
+                e.addSuppressed(rollbackErr);
+            }
+            throw e;
+        }
         current = new Loaded(config, messages);
         return List.copyOf(warnings);
     }

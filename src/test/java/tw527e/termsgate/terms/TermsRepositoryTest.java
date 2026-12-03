@@ -207,4 +207,64 @@ class TermsRepositoryTest {
         repository.refresh(REPO, DOCS).join();
         assertEquals(2, source.tagRequests.get());
     }
+
+    @Test
+    void 定時檢查無變更不重複輸出INFO_首次與新版本與手動重載才輸出() {
+        List<String> infos = new java.util.ArrayList<>();
+        org.slf4j.Logger capture = (org.slf4j.Logger) java.lang.reflect.Proxy.newProxyInstance(
+                org.slf4j.Logger.class.getClassLoader(), new Class<?>[]{org.slf4j.Logger.class},
+                (proxy, method, args) -> {
+                    if ("info".equals(method.getName()) && args != null && args.length > 0) {
+                        infos.add(String.valueOf(args[0]));
+                    }
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
+        TermsRepository repo = new TermsRepository(source, cache, capture);
+
+        // 首次開服讀取 → 輸出一次
+        repo.refresh(REPO, DOCS, false).join();
+        assertEquals(1, infos.size(), infos.toString());
+
+        // 定時檢查無變更 → 不輸出 INFO
+        repo.refresh(REPO, DOCS, false).join();
+        assertEquals(1, infos.size(), infos.toString());
+
+        // 手動 /terms reload → 輸出 INFO
+        repo.refresh(REPO, DOCS, true).join();
+        assertEquals(2, infos.size(), infos.toString());
+
+        // 偵測到新版本 → 輸出 INFO
+        source.tag = "v2";
+        source.files.put("v2/general", json("general", "2027.01.01"));
+        source.files.put("v2/minecraft", json("minecraft", "2027.01.01"));
+        repo.refresh(REPO, DOCS, false).join();
+        assertEquals(3, infos.size(), infos.toString());
+        assertTrue(infos.getLast().contains("新版本"), infos.toString());
+    }
+
+    @Test
+    void 倉庫或來源變更時不會共用舊請求且丟棄過期結果() {
+        CompletableFuture<ReleaseInfo> oldPending = new CompletableFuture<>();
+        source.pendingTag = oldPending;
+        CompletableFuture<RefreshResult> first = repository.refresh(REPO, DOCS, false, tw527e.termsgate.config.GitHubConfig.DEFAULT);
+
+        // 切換到新倉庫並立即完成
+        source.pendingTag = null;
+        source.tag = "v9";
+        source.files.put("v9/general", json("general", "2028.01.01"));
+        CompletableFuture<RefreshResult> second = repository.refresh("Other/Repo", List.of("general"), true,
+                tw527e.termsgate.config.GitHubConfig.DEFAULT);
+        assertEquals("v9", second.join().tag());
+        assertEquals("Other/Repo", repository.snapshot().get("general").orElseThrow().repo());
+
+        // 舊請求延遲完成時不可覆蓋新快照
+        oldPending.complete(new ReleaseInfo(REPO, "v1", "", ""));
+        first.join();
+        assertEquals("Other/Repo", repository.snapshot().get("general").orElseThrow().repo());
+        assertEquals("v9", repository.snapshot().get("general").orElseThrow().tag());
+
+        // syncConfig 切換倉庫時立即隔離舊倉庫快照（不需等新抓取完成）
+        repository.syncConfig("Third/Repo", List.of("general"), tw527e.termsgate.config.GitHubConfig.DEFAULT);
+        assertTrue(repository.snapshot().documents().isEmpty());
+    }
 }

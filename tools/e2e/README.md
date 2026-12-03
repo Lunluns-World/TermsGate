@@ -4,7 +4,7 @@
 
 ## 環境
 
-- Velocity 4.3.1（`online-mode = false`，`bind = 127.0.0.1:25599`），裝 TermsGate 與 velocity-limbo-handler 2.0.0
+- Velocity 4.3.1（**僅限本機離線測試用** `online-mode = false`，`bind = 127.0.0.1:25599`；正式環境務必使用 `online-mode = true`），裝 TermsGate 與 velocity-limbo-handler 2.0.0
 - 兩台 PicoLimbo：`limbo`（歡迎訊息 `LIMBO-SERVER`）、`lobby`（歡迎訊息 `LOBBY-SERVER`），`try = ["lobby"]`
 - MariaDB（例如 `docker run ... mariadb:11`），TermsGate `config.yml` 指向它
 - 條款資料可以直接寫入 `plugins/termsgate/terms-cache.json`（GitHub 讀不到時會使用快取）

@@ -4,6 +4,7 @@ import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
+import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 
@@ -25,6 +26,12 @@ public final class GateListener {
     @Subscribe
     public void onPostConnect(ServerPostConnectEvent event) {
         gate.onPostConnect(event);
+    }
+
+    /** 最後執行，確保其他插件已決定是否拒絕聊天（不修改簽章聊天結果）。 */
+    @Subscribe(priority = Short.MIN_VALUE)
+    public void onChat(PlayerChatEvent event) {
+        gate.onChat(event);
     }
 
     @Subscribe(priority = Short.MIN_VALUE)

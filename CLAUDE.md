@@ -13,8 +13,9 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 - 資料庫：MariaDB（MariaDB Connector/J），連線池用 HikariCP（兩者都需 relocate）
 - JSON：Gson（Velocity 內建，不需 shade）
 - YAML：Configurate YAML（Velocity 內建，不需 shade）
-- 訊息格式：Adventure / MiniMessage，所有玩家看到的文字放在 `messages.yml`，預設為繁體中文
-- 時區：所有日期判斷一律使用 `Asia/Taipei`
+- 訊息格式：Adventure / MiniMessage，所有玩家看到的文字放在 `messages/<language>.yml`（內建 `zh_TW`、`en_US`、`zh_CN`，預設為繁體中文），升級時自動備份並遷移設定與語系檔
+- 時區：預設 `Asia/Taipei`，可在 `config.yml` 的 `timezone` 欄位設定 IANA 時區名稱
+- Limbo 模式：預設啟用 `limbo_enabled: true`；亦可設為 `false`（或將 `limbo_server` 留空）以無 limbo 模式運作
 
 ## 條款資料來源
 
@@ -72,7 +73,7 @@ Lunlun's World 的 Velocity 插件：讀取 GitHub 上的條款版本，記錄�
 - 任一必要條款為「必須同意」→ 改送 `limbo_server`，並記住原本要去的伺服器
 - 在 limbo 中顯示條款提示；玩家 `/terms accept` 後，送往原本要去的伺服器
 - `/terms decline` → 踢出，顯示「需同意條款才能遊玩」
-- 在 limbo 中每分鐘重新顯示一次提示
+- 在 limbo 中每 `limbo_prompt_repeat_seconds` 秒（預設 60 秒）重新顯示一次提示
 - 停留 limbo 超過 `limbo_timeout_minutes` 未回應 → 踢出（從進入 limbo 起算，只同意部分條款不會重新計時）
 - limbo 當機或連不上時放行：放開 VLH 的 hold，若 VLH 因佇列把玩家改送回 limbo，改回原本的目的地
 - 下次登入重新顯示
@@ -108,7 +109,7 @@ Minecraft 服務條款已更新（2026.12.15），12/22 起生效
 - 最上面是總標題（limbo 中必須同意／遊玩中有新版本生效／一般更新，各用不同文字）；在 limbo 中最後加上 `/terms decline` 的說明
 - 中間每份條款一個區塊：條款標題（版本、生效日）→ 摘要 → 修改紀錄（見「修改紀錄」）→ 按鈕；各條款分開同意
 - `[查看條款]`：`ClickEvent.openUrl`，連到該版本 tag 的條款全文
-- `[同意]`：**`ClickEvent.suggestCommand("/terms accept <document>")`**，只填入聊天欄，玩家要自己按 Enter 送出。**不可用 `runCommand`**
+- `[同意]`：**`ClickEvent.suggestCommand("/terms accept <document> <token>")`**，只填入聊天欄，玩家要自己按 Enter 送出（附帶提示識別碼防止點到舊提示）。**不可用 `runCommand`**
   - 滑鼠懸停顯示說明：「點擊後會填入指令，按下 Enter 即同意此版本的條款」
 - 每一行放 `[同意]` 還是 `[知道了]`：
   - 玩家沒有紀錄，或在「玩家版本 < v ≤ 最新已公告版本」之間有任何 `require_accept == true` 的已公告版本 v（包含尚未生效的）→ `[同意]`
@@ -139,7 +140,7 @@ Minecraft 服務條款已更新（2026.12.15），12/22 起生效
 - 每項去掉行尾的 commit 編號後顯示：只去掉符合 `\s\([0-9a-f]{7,40}\)$`（空白＋半形括號內 7–40 個小寫 16 進位字元）的部分
 - 最多顯示 `changelog_max_lines` 項（預設 3，範圍 0–20；超出範圍時套用邊界值並在後台警告；0 代表完全不顯示修改紀錄，也不顯示「…還有 N 項」與連結）
 - 超過時顯示「…還有 N 項」與 `[查看完整修改紀錄]`（`openUrl` 到 `html_url`）
-  - `html_url` 必須以 `https://github.com/{repo}/releases/` 開頭才顯示按鈕，否則只顯示「…還有 N 項」
+  - `html_url` 必須符合 `{web_base_url}/{repo}/releases/` 同來源與正規化路徑才顯示按鈕，否則只顯示「…還有 N 項」
 - 某份條款在 body 中沒有對應段落（或段落中沒有任何項目）時，只顯示 `summary`，不顯示修改紀錄
 - 只有「提示顯示的版本就是該 tag json 中最大的版本」且「該份條款資料來自最新 Release 的 tag」時才顯示修改紀錄，否則只顯示 `summary`
   - 例如尚未到 `published_at` 的版本已放進 Release，或該份 json 讀取失敗而沿用舊 tag 的資料
@@ -176,7 +177,7 @@ CREATE TABLE IF NOT EXISTS terms_acceptance (
   accepted_at BIGINT      NOT NULL,  -- unix 毫秒，顯示時轉為 Asia/Taipei
   method      VARCHAR(16) NOT NULL,  -- limbo / in_game / acknowledged
   PRIMARY KEY (uuid, document, version),
-  INDEX idx_terms_acceptance_name (name)
+  INDEX idx_name (name)
 );
 ```
 
@@ -223,9 +224,9 @@ database:
   - VLH 送人用 `createConnectionRequest().connect()`，會觸發 `ServerPreConnectEvent`，TermsGate 可攔截
   - VLH 會把**任何**進入它 limbo 的玩家排進佇列並每 3 秒嘗試送出，不協調的話會無限重試
 - **採用方式：TermsGate 與 VLH 共用同一台 limbo**，透過 VLH 2.0 Developer API（`velocity-limbo-handler-api`，compileOnly、不 shade）協調：
-  - 玩家待同意時用 `holdPlayer`（切換分流時用 `enterLimbo(... withInitialHold)`）讓 VLH 不送走他
+  - `ServerPreConnectEvent` 將未同意的玩家改導向 `limbo_server`，並在 VLH 的 `PlayerEnteredLimboEvent`（以及進服重試機制）使用 `holdPlayer` 讓 VLH 不送走他
   - 同意後先 `retargetPlayer` 到原本要去的伺服器，再釋放 hold，由 VLH 負責送人與排隊
-  - VLH 未載入或回報 NOT_READY 時，TermsGate 自行處理
+  - VLH 未載入、回報 NOT_READY 或 retarget 失敗時，釋放 hold 並由 TermsGate 自行轉送
 - `ServerPreConnectEvent` 以最後順序再檢查一次（看 `getResult().getServer()`）：**未同意條款的玩家，不能經由任何路徑進入 `limbo_server` 以外的伺服器**
   - 唯一例外：`limbo_server` 不存在或無法連線時放行（優先度較高）
 

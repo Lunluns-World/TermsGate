@@ -1,0 +1,102 @@
+# TermsGate Messages (English en_US, MiniMessage format: https://docs.advntr.dev/minimessage/format.html)
+# Every message can use <prefix>; additional placeholders are documented above each key.
+# Lists are joined with newlines for multi-line messages.
+messages_version: 2
+
+prefix: "<gold>[TermsGate]</gold>"
+
+terms:
+  overview_header: "<prefix> <yellow>Current Terms of Service</yellow>"
+  overview_line: "<gray>- </gray><white><title></white> <yellow><version></yellow><gray> (effective <effective>): <summary></gray> <view>"
+  overview_unavailable: "<gray>- <document>: currently unavailable</gray>"
+  overview_unpublished: "<gray>- <title>: no published version yet</gray>"
+
+general:
+  players_only: "<prefix> <red>This command can only be used by players.</red>"
+
+prompt:
+  header_required: "<prefix> <yellow>Our Terms of Service have been updated. Please accept them before entering the server.</yellow>"
+  header_notice: "<prefix> <yellow>Our Terms of Service have been updated.</yellow>"
+  header_in_game: "<prefix> <yellow>Updated Terms of Service are now in effect. Please accept them; otherwise you will be prompted on your next login or server switch.</yellow>"
+  header_no_limbo: "<prefix> <yellow>Our Terms of Service have been updated. Please review and accept the terms below.</yellow>"
+  document_header: "<white><title></white> <yellow>updated (<version>)</yellow><gray>, effective <effective></gray>"
+  summary: "<gray>Summary: <summary></gray>"
+  changelog_item: "<gray>- <item></gray>"
+  changelog_more: "<gray>...and <count> more</gray>"
+  actions: "<view> <action>"
+  chat_accept_text: "<gray>You can also type <yellow><text></yellow> in chat to accept all terms.</gray>"
+  chat_accept_any: "<gray>You can also type <yellow>any message</yellow> in chat to accept all terms.</gray>"
+  limbo_footer: "<gray>Click [Accept] and press Enter to confirm; type <white>/terms decline</white> to decline.</gray>"
+
+notifications:
+  title: "<yellow><bold>Please Accept Terms</bold></yellow>"
+  subtitle: "<gray>Open chat and click <green>[Accept]</green> to continue</gray>"
+  subtitle_chat_text: "<gray>Type <yellow><text></yellow> in chat to accept all terms</gray>"
+  subtitle_chat_any: "<gray>Type <yellow>any message</yellow> in chat to accept all terms</gray>"
+  action_bar: "<yellow>⚠ Please open chat and accept the Terms of Service (<white>/terms accept</white>)</yellow>"
+  action_bar_chat_text: "<yellow>⚠ Type <white><text></white> in chat to accept all Terms of Service</yellow>"
+  action_bar_chat_any: "<yellow>⚠ Type <white>any message</white> in chat to accept all Terms of Service</yellow>"
+  boss_bar: "<yellow>Please review and accept the Terms of Service (open chat)</yellow>"
+  boss_bar_chat_text: "<yellow>Type <white><text></white> in chat to accept all Terms of Service</yellow>"
+  boss_bar_chat_any: "<yellow>Type <white>any message</white> in chat to accept all Terms of Service</yellow>"
+
+buttons:
+  view: "<aqua>[View Terms]</aqua>"
+  view_hover: "<gray>Open the full terms in your browser</gray>"
+  accept: "<green>[Accept]</green>"
+  accept_hover: "<gray>Click to fill the command, then press Enter to accept this version</gray>"
+  acknowledge: "<aqua>[Got it]</aqua>"
+  acknowledge_hover: "<gray>Click to fill the command, then press Enter to dismiss this notice</gray>"
+  changelog: "<aqua>[View Full Changelog]</aqua>"
+  changelog_hover: "<gray>Open the full release changelog in your browser</gray>"
+
+accept:
+  success: "<prefix> <green>Accepted: <documents></green>"
+  released: "<prefix> <green>All required terms accepted. Sending you to the server...</green>"
+  stale: "<prefix> <yellow>The terms were just updated. Please review the latest version below.</yellow>"
+  not_in_prompt: "<prefix> <gray>There is no pending term named \"<document>\".</gray>"
+  nothing: "<prefix> <gray>There are no terms requiring your acceptance.</gray>"
+  write_failed: "<prefix> <yellow>Failed to save your acceptance record. You may continue for now, but you may be asked again next login.</yellow>"
+
+acknowledge:
+  success: "<prefix> <gray>Noted. You will no longer see the notice for <documents>.</gray>"
+
+decline:
+  in_game: "<prefix> <gray>You may keep playing for now, but you will need to accept the terms on your next login or server switch.</gray>"
+
+switch:
+  need_accept: "<prefix> <yellow>Please accept the required terms before switching servers.</yellow>"
+  unverifiable: "<prefix> <red>Unable to verify your terms status right now. Please try again later.</red>"
+
+release:
+  failed: "<prefix> <red>Unable to connect to <server>. Please try again later.</red>"
+  no_target: "<prefix> <red>No available target server found. Please try again later.</red>"
+
+status:
+  header: "<prefix> <yellow><name></yellow><gray> (<uuid>) acceptance history</gray>"
+  document: "<white><title></white> <gray>-</gray> <state>"
+  record: "<gray>  · <version>  <time>  <method>  <name></gray>"
+  no_records: "<gray>  · No records</gray>"
+  not_found: "<prefix> <red>Player \"<name>\" not found (offline with no acceptance records).</red>"
+  failed: "<prefix> <red>Lookup failed: <error></red>"
+  state:
+    required: "<red>Required</red>"
+    notice: "<yellow>Notice</yellow>"
+    up_to_date: "<green>Up to date</green>"
+    unknown: "<gray>Not required or unavailable</gray>"
+  method:
+    limbo: "Accepted in limbo"
+    in_game: "Accepted in-game"
+    acknowledged: "Acknowledged"
+
+kick:
+  declined: "<red>You must accept the Terms of Service to play.</red>"
+  timeout: "<red>You did not respond to the Terms of Service within <minutes> minutes.</red>\n<gray>You will be prompted again next time you log in.</gray>"
+  unverifiable: "<red>Unable to verify the Terms of Service right now. Please try again later.</red>"
+
+reload:
+  success: "<prefix> <green>Configuration and messages reloaded. Fetching terms from GitHub...</green>"
+  failed: "<prefix> <red>Invalid configuration; keeping previous settings: <error></red> <gray>Fetching terms from GitHub...</gray>"
+  github_success: "<prefix> <green>Loaded terms (tag <tag>).</green>"
+  github_partial: "<prefix> <yellow>Some terms failed to load; kept previous data: <failures></yellow>"
+  github_failed: "<prefix> <red>Failed to fetch from GitHub; kept current data: <error></red>"

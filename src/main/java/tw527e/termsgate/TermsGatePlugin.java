@@ -46,6 +46,7 @@ public final class TermsGatePlugin {
     private Storage storage;
     private GateService gate;
     private GateListener gateListener;
+    private TermsCommand termsCommand;
 
     @Inject
     public TermsGatePlugin(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -69,33 +70,50 @@ public final class TermsGatePlugin {
         storage = new Storage(logger, MariaDbAcceptanceStore::new);
         applyDatabase();
 
+        GitHubClient githubClient = new GitHubClient(
+                VERSION, () -> configs.config().github(), () -> configs.config().timezone());
         TermsRepository repository = new TermsRepository(
-                new GitHubClient(VERSION), new TermsCache(dataDirectory.resolve("terms-cache.json"), logger), logger);
-        repository.loadCache(config.githubRepo(), config.requiredDocuments());
+                githubClient, new TermsCache(dataDirectory.resolve("terms-cache.json"), logger), logger);
+        repository.loadCache(config.githubRepo(), config.requiredDocuments(), config.github());
         updater = new TermsUpdater(this, proxy, configs, repository);
-        updater.schedule();
-        updater.refreshNow();
 
         gate = new GateService(this, proxy, logger, configs, repository, storage, clock);
         gate.setBridge(VlhBridgeFactory.create(proxy, this, logger, gate::onEnteredVlhLimbo));
+        repository.setOnSnapshotChanged(gate::onConfigOrTermsUpdated);
+        if (!config.hasLimbo()) {
+            logger.info("未啟用 limbo（limbo_enabled={}，limbo_server='{}'），以無 limbo 模式運作",
+                    config.limboEnabled(), config.limboServer());
+        }
         gateListener = new GateListener(gate);
         proxy.getEventManager().register(this, gateListener);
         gate.scheduleReminders();
 
-        new TermsCommand(configs, repository, clock, logger, () -> {
+        updater.schedule();
+        updater.refreshInitial();
+
+        termsCommand = new TermsCommand(configs, repository, clock, logger, () -> {
+            PluginConfig reloaded = configs.config();
+            repository.syncConfig(reloaded.githubRepo(), reloaded.requiredDocuments(), reloaded.github());
             applyDatabase();
             updater.schedule();
             gate.scheduleReminders();
-            return updater.refreshNow();
-        }, gate, proxy, storage).register(proxy.getCommandManager(), this);
+            gate.onConfigOrTermsUpdated();
+            termsCommand.register(proxy.getCommandManager(), this);
+            return updater.refreshManual();
+        }, gate, proxy, storage);
+        termsCommand.register(proxy.getCommandManager(), this);
 
-        logger.info("TermsGate 已啟用，必要條款：{}", config.requiredDocuments());
+        logger.info("TermsGate 已啟用，語言：{}，時區：{}，必要條款：{}",
+                config.language(), config.timezone(), config.requiredDocuments());
     }
 
     /** 套用目前的資料庫設定；設定沒變時沿用原本的連線池。 */
     private void applyDatabase() {
         try {
-            storage.apply(configs.config().database());
+            boolean changed = storage.apply(configs.config().database());
+            if (changed && gate != null) {
+                gate.onStorageChanged();
+            }
         } catch (StorageException e) {
             logger.warn("資料庫設定無效：{}", e.getMessage());
         }
@@ -106,8 +124,16 @@ public final class TermsGatePlugin {
         cleanup();
     }
 
-    /** 反註冊事件監聽器並關閉排程、hold 與資料庫連線池（重複初始化或停用時皆適用）。 */
+    /** 反註冊事件監聽器與指令，並關閉排程、hold 與資料庫連線池（重複初始化或停用時皆適用）。 */
     private void cleanup() {
+        if (termsCommand != null) {
+            try {
+                termsCommand.unregister(proxy.getCommandManager());
+            } catch (RuntimeException ignored) {
+                // 熱重載或關閉時略過
+            }
+            termsCommand = null;
+        }
         if (gateListener != null) {
             try {
                 proxy.getEventManager().unregisterListener(this, gateListener);

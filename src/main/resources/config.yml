@@ -1,22 +1,64 @@
 # TermsGate 設定檔
+# 設定檔結構版本（升級插件時自動遷移用，請勿手動調低）
+config_version: 2
+
+# 語言設定（內建：zh_TW、en_US、zh_CN）
+# 對應插件資料夾下的 messages/<language>.yml，也可自行新增其他語言檔
+language: "zh_TW"
+
+# 所有日期判斷與 /terms status 時間顯示使用的時區（IANA 時區名稱，例如 Asia/Taipei、UTC）
+timezone: "Asia/Taipei"
 
 # 條款所在的 GitHub 倉庫（owner/name）
 github_repo: "Lunluns-World/Rules-Terms"
 
-# 玩家必須處理的條款（對應倉庫中 terms/<document>.json）
+# GitHub 進階連線與路徑設定（一般情況維持預設即可）
+github:
+  # GitHub 網頁基底網址（條款全文連結與修改紀錄連結）
+  web_base_url: "https://github.com"
+  # GitHub REST API 基底網址
+  api_base_url: "https://api.github.com"
+  # Raw 檔案基底網址（讀取 tag 底下的條款 JSON）
+  raw_base_url: "https://raw.githubusercontent.com"
+  # 條款 JSON 相對路徑樣板（{document} 會替換為條款代號）
+  terms_path_template: "terms/{document}.json"
+  # 選填：GitHub Personal Access Token（提高 API 次數限制或讀取私有倉庫；留空表示未驗證）
+  token: ""
+  # 若自訂了非官方且與 api_base_url 不同主機的 raw_base_url，是否仍將 token 送往 raw_base_url（預設 false）
+  send_token_to_raw: false
+  # HTTP 連線逾時（秒，1–60）
+  connect_timeout_seconds: 10
+  # HTTP 請求逾時（秒，1–120）
+  request_timeout_seconds: 15
+  # 單一回應最大位元組數（預設 1 MiB，16384–10485760）
+  max_response_bytes: 1048576
+
+# 玩家必須處理的條款（對應倉庫中 terms_path_template 的 {document}）
 required_documents: ["general", "minecraft"]
 
-# limbo 伺服器名稱（與 velocity-limbo-handler 共用同一台）
+# 是否啟用 limbo 隔離流程
+#   true：未同意必要條款的玩家會被送往 limbo_server，同意後才放行
+#   false：允許沒有 limbo 伺服器，玩家照常進入分流並在遊戲中提示同意
+limbo_enabled: true
+
+# limbo 伺服器名稱（與 velocity-limbo-handler 共用同一台；limbo_enabled 為 false 或留空時不使用 limbo）
 limbo_server: "limbo"
+
+# 在 limbo 中每隔幾秒重新顯示一次條款提示（5–3600）
+limbo_prompt_repeat_seconds: 60
+
+# 在 limbo 中超過幾分鐘未回應就踢出
+limbo_timeout_minutes: 10
+
+# limbo 可達性 ping 檢查逾時（秒，1–30）與結果快取時間（秒，0–300）
+limbo_ping_timeout_seconds: 3
+limbo_ping_cache_seconds: 10
 
 # 每隔幾分鐘重新讀取一次 GitHub
 check_interval_minutes: 30
 
-# 遊玩中有新版本生效時，每隔幾分鐘在聊天欄提醒一次
+# 遊玩中有新版本生效（或無 limbo 模式下尚未同意）時，每隔幾分鐘在聊天欄提醒一次
 reminder_interval_minutes: 30
-
-# 在 limbo 中超過幾分鐘未回應就踢出
-limbo_timeout_minutes: 10
 
 # 讀不到資料時是否放行（GitHub 無快取、或資料庫無法連線）
 #   true：放行，玩家照常遊玩
@@ -27,9 +69,74 @@ fail_open: true
 #   範圍 0 到 20；0 代表不顯示修改紀錄
 changelog_max_lines: 3
 
+# 主指令（/terms）以外的別名清單（留空 [] 表示不註冊額外別名）
+command_aliases: ["rules"]
+
+# 直接在聊天欄輸入文字以同意「所有」顯示中的條款
+# 注意：Minecraft 1.19.1+ 使用簽章聊天時，Velocity 不可取消聊天封包，因此本插件僅監聽輸入而不阻斷聊天封包
+chat_accept:
+  # 模式：
+  #   disabled — 停用（僅能用 /terms accept）
+  #   fixed    — 輸入 fixed_text 指定的固定文字
+  #   any      — 輸入任意非空白聊天文字即可同意所有條款
+  #   random   — 為每位玩家隨機產生一組驗證文字（依 random_length 與 random_charset）
+  #   list     — 從 phrases 清單中隨機抽出一組文字給該玩家輸入
+  mode: "disabled"
+  # 是否僅在 limbo 中生效（true：只在 limbo 生效；false：在一般分流也可直接聊天同意）
+  # 當 limbo_enabled 為 false（無 limbo 模式）時，會自動在一般分流生效
+  only_in_limbo: true
+  # 比對時是否忽略英文大小寫（適用 fixed / random / list）
+  ignore_case: true
+  # fixed 模式使用的固定文字
+  fixed_text: "我同意"
+  # random 模式產生的字元長度（2–32）
+  random_length: 6
+  # random 模式使用的字元集（預設排除易混淆字元 0/O/1/I/l）
+  random_charset: "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+  # list 模式抽取的候選文字清單
+  phrases:
+    - "我已閱讀並同意條款"
+    - "同意服務條款"
+    - "我接受伺服器規範"
+
+# 醒目提醒設定（全部由 Velocity 代理端直接發送，在 PicoLimbo 與一般分流皆有效）
+notifications:
+  # 螢幕中央大字標題（Title / Subtitle）
+  title:
+    enabled: true
+    fade_in_ms: 300
+    stay_ms: 6000
+    fade_out_ms: 1000
+  # 快捷欄上方提示（ActionBar；limbo 中會定時刷新保持顯示）
+  action_bar:
+    enabled: true
+  # 畫面上方進度條（BossBar；limbo 中會隨逾時時間倒數，同意或離線後自動移除）
+  boss_bar:
+    enabled: true
+    # 顏色：PINK / BLUE / RED / GREEN / YELLOW / PURPLE / WHITE
+    color: "YELLOW"
+    # 樣式：PROGRESS / NOTCHED_6 / NOTCHED_10 / NOTCHED_12 / NOTCHED_20
+    overlay: "PROGRESS"
+  # 提示音效（Minecraft 1.19.3+ 支援；name 留空或 enabled: false 可停用）
+  sound:
+    enabled: true
+    name: "minecraft:block.note_block.pling"
+    volume: 1.0
+    pitch: 1.2
+
 database:
   host: "localhost"
   port: 3306
   name: "termsgate"
   user: "termsgate"
   password: ""
+  # 資料表名稱（只允許英數與底線，不可由數字開頭）
+  table: "terms_acceptance"
+  # 連線池大小（1–32）
+  pool_size: 4
+  # 連線逾時（毫秒，500–60000）
+  connection_timeout_ms: 5000
+  # Socket 逾時（毫秒，1000–120000）
+  socket_timeout_ms: 10000
+  # TLS 連線模式：disable（本機預設）/ trust / verify-ca / verify-full（遠端資料庫建議使用 verify-full）
+  ssl_mode: "disable"

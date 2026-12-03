@@ -11,6 +11,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -20,6 +21,9 @@ public final class TermsParser {
     private static final Pattern VERSION = Pattern.compile("\\d{4}\\.\\d{2}\\.\\d{2}");
     /** 倉庫內的相對路徑，不允許跳出倉庫或使用網址特殊字元。 */
     private static final Pattern FILE = Pattern.compile("[A-Za-z0-9._\\-/]{1,200}");
+    private static final int MAX_VERSIONS = 500;
+    private static final int MAX_TITLE_LENGTH = 200;
+    private static final int MAX_SUMMARY_LENGTH = 1000;
 
     private TermsParser() {
     }
@@ -44,11 +48,11 @@ public final class TermsParser {
             throw new TermsParseException("document 應為 " + expectedDocument + "，實際為 " + document);
         }
         String title = string(root, "title");
-        if (title.isBlank()) {
-            throw new TermsParseException("title 不可為空白");
+        if (title.isBlank() || title.length() > MAX_TITLE_LENGTH) {
+            throw new TermsParseException("title 不可為空白且長度不可超過 " + MAX_TITLE_LENGTH);
         }
         String file = string(root, "file");
-        if (!FILE.matcher(file).matches() || file.startsWith("/") || file.contains("..")) {
+        if (!isSafeRelativePath(file)) {
             throw new TermsParseException("file 不是安全的相對路徑：" + file);
         }
 
@@ -57,6 +61,9 @@ public final class TermsParser {
             throw new TermsParseException("versions 必須是陣列");
         }
         JsonArray array = versionsElement.getAsJsonArray();
+        if (array.size() > MAX_VERSIONS) {
+            throw new TermsParseException("versions 數量超過上限（" + MAX_VERSIONS + "）");
+        }
         List<TermsVersion> versions = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
@@ -70,6 +77,19 @@ public final class TermsParser {
             versions.add(version);
         }
         return new TermsDocument(document, title, file, versions);
+    }
+
+    static boolean isSafeRelativePath(String file) {
+        if (file == null || !FILE.matcher(file).matches()
+                || file.startsWith("/") || file.endsWith("/") || file.contains("//")) {
+            return false;
+        }
+        for (String segment : file.split("/")) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static TermsVersion version(JsonObject obj, String where) throws TermsParseException {
@@ -88,7 +108,22 @@ public final class TermsParser {
             throw new TermsParseException(where + ".require_accept 必須是 true 或 false");
         }
         String summary = string(obj, "summary", where);
-        return new TermsVersion(version, published, effective, require.getAsBoolean(), summary);
+        if (summary.length() > MAX_SUMMARY_LENGTH) {
+            throw new TermsParseException(where + ".summary 長度不可超過 " + MAX_SUMMARY_LENGTH);
+        }
+        Optional<String> versionFile = Optional.empty();
+        JsonElement fileElement = obj.get("file");
+        if (fileElement != null && !fileElement.isJsonNull()) {
+            if (!(fileElement instanceof JsonPrimitive fp) || !fp.isString()) {
+                throw new TermsParseException(where + ".file 必須是字串");
+            }
+            String vFile = fp.getAsString();
+            if (!isSafeRelativePath(vFile)) {
+                throw new TermsParseException(where + ".file 不是安全的相對路徑：" + vFile);
+            }
+            versionFile = Optional.of(vFile);
+        }
+        return new TermsVersion(version, published, effective, require.getAsBoolean(), summary, versionFile);
     }
 
     private static LocalDate date(String value, String where) throws TermsParseException {

@@ -102,7 +102,12 @@ class GateTest {
         Prompt prompt = Prompt.of(e);
         var result = PromptCheck.accept(Optional.of(prompt), Optional.of("minecraft"), e);
         var accepted = assertInstanceOf(PromptCheck.Accepted.class, result);
-        assertEquals(List.of(new Prompt.Line("minecraft", "2026.12.10", true)), accepted.lines());
+        assertEquals(1, accepted.lines().size());
+        Prompt.Line line = accepted.lines().getFirst();
+        assertEquals("minecraft", line.document());
+        assertEquals("2026.12.10", line.version());
+        assertTrue(line.consent());
+        assertFalse(line.revision().isEmpty());
     }
 
     @Test
@@ -150,5 +155,37 @@ class GateTest {
     void 移除已處理的條款() {
         Prompt prompt = Prompt.of(eval(Map.of()));
         assertEquals(List.of("general"), List.copyOf(prompt.without(List.of("minecraft")).lines().keySet()));
+
+        // withoutAccepted 只移除版本完全相同的項目，避免誤刪新版
+        Prompt preserved = prompt.withoutAccepted(List.of(new Prompt.Line("minecraft", "2026.12.01", true)));
+        assertTrue(preserved.line("minecraft").isPresent());
+        Prompt removed = prompt.withoutAccepted(List.of(new Prompt.Line("minecraft", "2026.12.10", true)));
+        assertTrue(removed.line("minecraft").isEmpty());
+    }
+
+    @Test
+    void 提示識別碼不符時回傳Stale且外部日誌遮罩IP() {
+        Evaluation e = eval(Map.of());
+        Prompt prompt = Prompt.of(e);
+        assertInstanceOf(PromptCheck.Accepted.class,
+                PromptCheck.accept(Optional.of(prompt), Optional.of("minecraft"), Optional.of(prompt.id()), e));
+        assertInstanceOf(PromptCheck.Stale.class,
+                PromptCheck.accept(Optional.of(prompt), Optional.of("minecraft"), Optional.of("deadbeef"), e));
+
+        String sanitized = GateService.sanitizeLogText("Disconnected from 192.168.1.50:25565 and 2001:db8::1\n\u001B[31merror\u001B[0m");
+        assertFalse(sanitized.contains("192.168.1.50"));
+        assertFalse(sanitized.contains("2001:db8::1"));
+        assertFalse(sanitized.contains("\n"));
+        assertTrue(sanitized.contains("<redacted-ip>"));
+
+        // 相同版本號但條款來源內容變更時，revision 不符應視為 Stale
+        Map<String, LoadedDocument> changedDocs = new LinkedHashMap<>();
+        changedDocs.put("general", new LoadedDocument("o/r", "v2",
+                new TermsDocument("general", "general", "general-v2.md",
+                        List.of(v("2026.12.01", "2026-11-24", "2026-12-01", true))), "{\"changed\":true}"));
+        changedDocs.put("minecraft", snapshot().get("minecraft").orElseThrow());
+        Evaluation changedEval = GateEvaluator.evaluate(new TermsSnapshot(changedDocs), REQUIRED, Optional.of(Map.of()), true, DEC_15);
+        assertInstanceOf(PromptCheck.Stale.class,
+                PromptCheck.accept(Optional.of(prompt), Optional.of("general"), Optional.of(prompt.id()), changedEval));
     }
 }

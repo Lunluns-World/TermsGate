@@ -23,14 +23,22 @@ public final class TermsOverview {
     }
 
     public static Component render(Messages messages, TermsSnapshot snapshot, List<String> documents, LocalDate today) {
+        return render(messages, snapshot, documents, today,
+                tw527e.termsgate.config.GitHubConfig.DEFAULT_WEB_BASE_URL);
+    }
+
+    public static Component render(Messages messages, TermsSnapshot snapshot, List<String> documents,
+                                   LocalDate today, String webBaseUrl) {
         Component result = messages.get("terms.overview_header");
         for (String document : documents) {
-            result = result.append(Component.newline()).append(line(messages, snapshot.get(document), document, today));
+            result = result.append(Component.newline())
+                    .append(line(messages, snapshot.get(document), document, today, webBaseUrl));
         }
         return result;
     }
 
-    private static Component line(Messages messages, Optional<LoadedDocument> loaded, String document, LocalDate today) {
+    private static Component line(Messages messages, Optional<LoadedDocument> loaded, String document,
+                                  LocalDate today, String webBaseUrl) {
         if (loaded.isEmpty()) {
             return messages.get("terms.overview_unavailable", Placeholder.unparsed("document", document));
         }
@@ -45,7 +53,7 @@ public final class TermsOverview {
                 Placeholder.unparsed("version", v.version()),
                 Placeholder.unparsed("effective", v.effectiveAt().format(SHORT_DATE)),
                 Placeholder.unparsed("summary", v.summary()),
-                Placeholder.component("view", viewButton(messages, doc.fullTextUrl())));
+                Placeholder.component("view", viewButton(messages, doc.fullTextUrl(webBaseUrl, v))));
     }
 
     /** [查看條款]：開啟該版本 tag 的條款全文。 */

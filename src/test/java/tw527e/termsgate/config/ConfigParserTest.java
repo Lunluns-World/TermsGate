@@ -105,4 +105,103 @@ class ConfigParserTest {
         PluginConfig config = ConfigParser.parse(yaml(VALID.replace("password: \"\"", "password: \"secret\"")));
         assertTrue(!config.toString().contains("secret"));
     }
+
+    @Test
+    void 允許沒有limbo伺服器() throws Exception {
+        String noLimbo = VALID.replace("limbo_server: \"limbo\"\n", "limbo_enabled: false\nlimbo_server: \"\"\n")
+                .replace("limbo_timeout_minutes: 10\n", "");
+        PluginConfig config = ConfigParser.parse(yaml(noLimbo));
+        assertTrue(!config.limboEnabled());
+        assertTrue(!config.hasLimbo());
+
+        PluginConfig blankServer = ConfigParser.parse(yaml(VALID.replace("limbo_server: \"limbo\"", "limbo_server: \"\"")));
+        assertTrue(!blankServer.hasLimbo());
+    }
+
+    @Test
+    void 語言與時區驗證() throws Exception {
+        assertEquals(1, problems(VALID + "language: \"../etc\"\n").size());
+        assertEquals(1, problems(VALID + "timezone: \"Not/A_Zone\"\n").size());
+        PluginConfig ok = ConfigParser.parse(yaml(VALID + "language: \"en_US\"\ntimezone: \"UTC\"\n"));
+        assertEquals("en_US", ok.language());
+        assertEquals(java.time.ZoneId.of("UTC"), ok.timezone());
+    }
+
+    @Test
+    void github進階設定驗證與token遮罩() throws Exception {
+        String custom = VALID + """
+                github:
+                  web_base_url: "https://git.example.com/"
+                  api_base_url: "https://api.git.example.com/"
+                  raw_base_url: "https://raw.git.example.com/"
+                  terms_path_template: "legal/{document}.json"
+                  token: "ghp_super_secret_token"
+                  connect_timeout_seconds: 5
+                  request_timeout_seconds: 20
+                  max_response_bytes: 65536
+                """;
+        PluginConfig config = ConfigParser.parse(yaml(custom));
+        assertEquals("https://git.example.com", config.github().webBaseUrl());
+        assertEquals("legal/minecraft.json", config.github().resolveTermsPath("minecraft"));
+        assertTrue(config.github().hasToken());
+        assertTrue(!config.toString().contains("ghp_super_secret_token"));
+
+        assertEquals(1, problems(VALID + "github:\n  api_base_url: \"http://insecure.example\"\n").size());
+        List<String> userInfoProblems = problems(VALID + "github:\n  raw_base_url: \"https://user:s3cr3t@example.com\"\n");
+        assertEquals(1, userInfoProblems.size());
+        assertTrue(!userInfoProblems.getFirst().contains("s3cr3t"), userInfoProblems.toString());
+        assertEquals(1, problems(VALID + "github:\n  terms_path_template: \"../{document}.json\"\n").size());
+        assertEquals(1, problems(VALID + "github:\n  terms_path_template: \"terms/fixed.json\"\n").size());
+        assertEquals(1, problems(VALID + "github:\n  terms_path_template: \"terms/{document}/{other}.json\"\n").size());
+        List<String> tokenProblems = problems(VALID + "github:\n  token: \"bad token\\nsecret\"\n");
+        assertEquals(1, tokenProblems.size());
+        assertTrue(!tokenProblems.getFirst().contains("secret"), tokenProblems.toString());
+    }
+
+    @Test
+    void 嚴格驗證區塊型別與版本號與ssl_mode與指令前綴() throws Exception {
+        assertEquals(1, problems(VALID + "config_version: 99\n").size());
+        assertEquals(1, problems(VALID + "config_version: \"two\"\n").size());
+        assertEquals(1, problems(VALID + "chat_accept: \"yes\"\n").size());
+        assertEquals(1, problems(VALID + "notifications: 123\n").size());
+        assertEquals(1, problems(VALID + "github: \"nope\"\n").size());
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"fixed\"\n  fixed_text: \"/terms accept\"\n").size());
+        List<String> listSlashProblems = problems(VALID + "chat_accept:\n  mode: \"list\"\n  phrases: [\"/agree\"]\n");
+        assertTrue(listSlashProblems.stream().anyMatch(p -> p.contains("/")), listSlashProblems.toString());
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"random\"\n  random_charset: \"/ABC\"\n").size());
+        assertEquals(1, problems(VALID.replace("password: \"\"", "password: \"\"\n  ssl_mode: \"invalid\"")).size());
+        PluginConfig tls = ConfigParser.parse(yaml(VALID.replace("password: \"\"", "password: \"\"\n  ssl_mode: \"verify-full\"")));
+        assertEquals("verify-full", tls.database().sslMode());
+        // 不允許 YAML 布林或數字被自動轉型成條款代號
+        assertEquals(2, problems(VALID.replace("[\"general\", \"minecraft\"]", "[false, 42]")).size());
+    }
+
+    @Test
+    void 聊天同意設定驗證() throws Exception {
+        PluginConfig random = ConfigParser.parse(yaml(VALID + """
+                chat_accept:
+                  mode: "random"
+                  only_in_limbo: false
+                  ignore_case: false
+                  random_length: 8
+                  random_charset: "ABCD1234"
+                """));
+        assertEquals(ChatAcceptConfig.Mode.RANDOM, random.chatAccept().mode());
+        assertEquals(8, random.chatAccept().randomLength());
+
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"invalid\"\n").size());
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"fixed\"\n  fixed_text: \"   \"\n").size());
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"list\"\n  phrases: []\n").size());
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"random\"\n  random_length: 1\n").size());
+        assertEquals(1, problems(VALID + "chat_accept:\n  mode: \"random\"\n  random_charset: \"A B\"\n").size());
+    }
+
+    @Test
+    void 提醒設定與指令別名與資料表名稱驗證() throws Exception {
+        assertEquals(1, problems(VALID + "notifications:\n  boss_bar:\n    color: \"ORANGE\"\n").size());
+        assertEquals(1, problems(VALID + "notifications:\n  sound:\n    name: \"BAD KEY!!\"\n").size());
+        assertEquals(1, problems(VALID + "command_aliases: [\"terms\"]\n").size());
+        assertEquals(1, problems(VALID + "command_aliases: [\"rules\", \"rules\"]\n").size());
+        assertEquals(1, problems(VALID.replace("password: \"\"", "password: \"\"\n  table: \"bad;DROP TABLE\"")).size());
+    }
 }
