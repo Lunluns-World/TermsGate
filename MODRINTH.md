@@ -47,7 +47,7 @@ A **Velocity 4.3.1+** proxy plugin that loads versioned Terms of Service directl
 1. Drop `TermsGate-<version>.jar` into your Velocity `plugins/` folder and start the proxy.
 2. Edit `plugins/termsgate/config.yml`:
    - Set `language: "en_US"` (or `zh_TW` / `zh_CN`) and `timezone`.
-   - Point `github_repo` to your Terms GitHub repository (see the [Terms Repository Specification](https://github.com/Lunluns-World/TermsGate#對接的-terms-倉庫目錄結構說明)).
+   - Point `github_repo` to your Terms GitHub repository (see the [Terms Repository Specification](https://github.com/Lunluns-World/TermsGate/blob/main/README.md)).
    - Configure your `database` credentials (set `ssl_mode: "verify-full"` for remote databases).
    - Optionally enable `chat_accept`, customize `notifications`, or disable limbo via `limbo_enabled: false`.
 3. Run `/terms reload` to apply changes without restarting Velocity.
